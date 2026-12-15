@@ -494,17 +494,24 @@
                     <div class="flex space-x-2 overflow-x-auto no-scrollbar px-2 pb-1">
                         <button v-for="c in phraseCategories" :key="c" @click="phraseCat = c" :class="phraseCat === c ? 'bg-camel-300 text-white shadow-md' : 'bg-white text-stone border border-stone/20'" class="px-4 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition">{{ c }}</button>
                     </div>
-                    <p class="text-[10px] text-stone px-3">點卡片全螢幕放大給店員或司機看；按喇叭播放韓文發音</p>
+                    <div class="flex justify-between items-center px-3">
+                        <p class="text-[10px] text-stone">{{ phraseCat === '地址' ? '地址卡片來自地圖頁的常用位置，請到地圖頁編輯' : '點卡片放大給店員或司機看；按喇叭播放發音' }}</p>
+                        <button v-if="!isLocked && phraseCat !== '地址'" @click="openPhraseEditor()" class="flex-shrink-0 ml-2 px-3 py-1.5 rounded-full bg-clover-500 text-white text-[10px] font-bold shadow-sm active:scale-95"><i class="fa-solid fa-plus mr-1"></i>新增卡片</button>
+                    </div>
                     <div class="space-y-3 px-1">
-                        <div v-if="currentPhrases.length === 0" class="text-center text-stone text-xs py-8">地圖頁的常用位置加上韓文地址後會出現在這裡</div>
-                        <div v-for="p in currentPhrases" :key="p.ko" @click="openPhrase(p)" class="bg-white rounded-2xl p-4 border border-stone/15 shadow-card flex justify-between items-center cursor-pointer active:scale-[0.98] transition">
+                        <div v-if="currentPhrases.length === 0" class="text-center text-stone text-xs py-8">{{ phraseCat === '地址' ? '地圖頁的常用位置加上韓文地址後會出現在這裡' : '這個分類還沒有卡片' }}</div>
+                        <div v-for="p in currentPhrases" :key="p.id || p.ko" @click="openPhrase(p)" class="bg-white rounded-2xl p-4 border border-stone/15 shadow-card flex justify-between items-center cursor-pointer active:scale-[0.98] transition">
                             <div class="min-w-0 pr-3">
                                 <div class="text-base font-bold text-sumi leading-snug">{{ p.ko }}</div>
                                 <div v-if="p.rom" class="text-[10px] text-stone font-mono mt-0.5">{{ p.rom }}</div>
                                 <div class="text-xs text-clover-500 mt-1">{{ p.zh }}</div>
                             </div>
-                            <button @click.stop="speak(p.ko)" class="w-10 h-10 flex-shrink-0 rounded-full bg-clover-50 text-clover-500 flex items-center justify-center active:scale-95" aria-label="播放發音"><i class="fa-solid fa-volume-high"></i></button>
+                            <div class="flex flex-shrink-0 space-x-2">
+                                <button v-if="!isLocked && p.id" @click.stop="openPhraseEditor(p)" class="w-10 h-10 rounded-full bg-stone/10 text-stone flex items-center justify-center active:scale-95" aria-label="編輯卡片"><i class="fa-solid fa-pen text-xs"></i></button>
+                                <button @click.stop="speak(p.ko)" class="w-10 h-10 rounded-full bg-clover-50 text-clover-500 flex items-center justify-center active:scale-95" aria-label="播放發音"><i class="fa-solid fa-volume-high"></i></button>
+                            </div>
                         </div>
+                        <div v-if="!isLocked && phraseCat !== '地址'" class="text-center pt-1"><button @click="restoreDefaultPhrases" class="text-[10px] text-stone underline">補回被刪除的預設卡片</button></div>
                     </div>
                     <div class="bg-red-50 border border-red-100 rounded-2xl p-4 mx-1">
                         <div class="text-[10px] font-bold text-red-500 tracking-widest mb-3"><i class="fa-solid fa-phone mr-1"></i>緊急電話（韓國）</div>
@@ -691,6 +698,42 @@
             </div>
         </div>
 
+        <!-- 韓文卡片編輯 -->
+        <div v-if="phraseEditor.show" class="fixed inset-0 bg-sumi/30 backdrop-blur-sm z-[230] flex items-center justify-center p-4">
+            <div class="bg-white w-full sm:max-w-xs rounded-[32px] p-6 shadow-2xl animate-fade-in-up max-h-[90dvh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-5"><h3 class="font-bold text-sumi tracking-wide"><i class="fa-solid fa-language text-camel-300 mr-2"></i>{{ phraseEditor.id ? '編輯' : '新增' }}韓文卡片</h3><button @click="phraseEditor.show = false" class="text-stone hover:text-sumi"><i class="fa-solid fa-times text-xl"></i></button></div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">中文意思</label>
+                        <input v-model="phraseEditor.zh" type="text" placeholder="例：請給我小份的" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm">
+                        <div class="flex items-center space-x-2 mt-2">
+                            <span class="text-[9px] text-stone">不會韓文？先翻譯：</span>
+                            <a :href="translateUrl('papago', phraseEditor.zh)" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-[#03C75A] text-white text-[10px] font-bold">Papago</a>
+                            <a :href="translateUrl('google', phraseEditor.zh)" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-clover-50 text-clover-500 text-[10px] font-bold">Google</a>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">韓文</label>
+                        <textarea v-model="phraseEditor.ko" lang="ko" placeholder="把翻譯結果貼在這裡" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-base h-20 resize-none"></textarea>
+                        <button v-if="phraseEditor.ko" @click="speak(phraseEditor.ko)" class="mt-1 text-[10px] text-clover-500 font-bold"><i class="fa-solid fa-volume-high mr-1"></i>試聽發音</button>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">羅馬拼音 (選填)</label>
+                        <input v-model="phraseEditor.rom" type="text" placeholder="例：jogeum-man juseyo" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">分類</label>
+                        <div class="flex flex-wrap gap-1.5 mb-2">
+                            <button v-for="c in phraseCategories.filter(c => c !== '地址')" :key="'pc-'+c" @click="phraseEditor.cat = c; phraseEditor.newCat = ''" :class="phraseEditor.cat === c && !phraseEditor.newCat ? 'bg-camel-300 text-white' : 'bg-clover-50 text-stone'" class="px-3 py-1.5 rounded-lg text-[10px] font-bold">{{ c }}</button>
+                        </div>
+                        <input v-model="phraseEditor.newCat" type="text" placeholder="或輸入新分類名稱" class="w-full bg-clover-50 border-none rounded-2xl p-3 text-xs">
+                    </div>
+                    <button @click="savePhrase" class="w-full py-4 rounded-2xl bg-clover-500 text-white font-bold shadow-lg">儲存</button>
+                    <button v-if="phraseEditor.id" @click="deletePhrase" class="w-full py-3 rounded-2xl bg-red-50 text-red-500 font-bold text-sm"><i class="fa-solid fa-trash-can mr-1"></i>刪除這張卡片</button>
+                </div>
+            </div>
+        </div>
+
         <!-- 韓文卡片全螢幕 -->
         <div v-if="phraseModal.show" class="fixed inset-0 z-[240] bg-white flex flex-col items-center justify-center p-8 text-center" @click="phraseModal.show = false">
             <div v-if="phraseModal.pre" class="text-base text-stone mb-6">{{ phraseModal.pre }}</div>
@@ -826,6 +869,48 @@ const defaultSeoulLocations = [
     { id: 2026121999, name: '首爾住宿 (合井站)', description: '合井站步行10分鐘｜南韓首爾麻浦區合井洞82-8一樓 (서울 마포구 합정동 82-8)', url: 'https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%20%EB%A7%88%ED%8F%AC%EA%B5%AC%20%ED%95%A9%EC%A0%95%EB%8F%99%2082-8' }
 ];
 
+// 預設韓文卡片（雲端沒有資料時使用；之後可在 App 內新增/編輯/刪除）
+const PHRASE_SEED = {
+            '交通': [
+                { ko: '이 주소로 가 주세요.', rom: 'i juso-ro ga juseyo', zh: '請載我到這個地址' },
+                { ko: '인천공항 제1터미널로 가 주세요.', rom: 'incheon-gonghang je-il teomineol-lo ga juseyo', zh: '請到仁川機場第一航廈' },
+                { ko: '여기서 세워 주세요.', rom: 'yeogiseo sewo juseyo', zh: '請在這裡停車' },
+                { ko: '트렁크 좀 열어 주세요.', rom: 'teureongkeu jom yeoreo juseyo', zh: '請幫我開後車廂' },
+                { ko: '카드로 결제할게요.', rom: 'kadeu-ro gyeoljehalgeyo', zh: '我要刷卡付款' },
+                { ko: '이 역은 어디예요?', rom: 'i yeogeun eodiyeyo?', zh: '這個車站在哪裡？' },
+            ],
+            '素食/餐廳': [
+                { ko: '저는 비건이에요. 고기, 생선, 계란, 우유를 안 먹어요.', rom: 'jeoneun bigeon-ieyo. gogi, saengseon, gyeran, uyu-reul an meogeoyo', zh: '我吃全素，不吃肉、魚、蛋、奶' },
+                { ko: '고기 빼 주세요.', rom: 'gogi ppae juseyo', zh: '請不要放肉' },
+                { ko: '멸치 육수나 젓갈이 들어가나요?', rom: 'myeolchi yuksu-na jeotgari deureoganayo?', zh: '有用小魚乾高湯或醃海鮮（魚露）嗎？' },
+                { ko: '네 명이에요.', rom: 'ne myeong-ieyo', zh: '我們 4 位' },
+                { ko: '덜 맵게 해 주세요.', rom: 'deol maepge hae juseyo', zh: '請做不要太辣' },
+                { ko: '물 좀 주세요.', rom: 'mul jom juseyo', zh: '請給我水' },
+                { ko: '포장해 주세요.', rom: 'pojanghae juseyo', zh: '請幫我打包／外帶' },
+                { ko: '따로 계산해 주세요.', rom: 'ttaro gyesanhae juseyo', zh: '請分開結帳' },
+                { ko: '계산해 주세요.', rom: 'gyesanhae juseyo', zh: '請結帳' },
+            ],
+            '購物/退稅': [
+                { ko: '이거 얼마예요?', rom: 'igeo eolmayeyo?', zh: '這個多少錢？' },
+                { ko: '택스 리펀 되나요?', rom: 'taekseu ripeon doenayo?', zh: '可以退稅嗎？' },
+                { ko: '즉시 환급 되나요?', rom: 'jeuksi hwangeup doenayo?', zh: '可以現場直接退稅嗎？' },
+                { ko: '영수증 한 장으로 해 주세요.', rom: 'yeongsujeung han jang-euro hae juseyo', zh: '請開在同一張收據（湊滿退稅門檻）' },
+                { ko: '입어 봐도 돼요?', rom: 'ibeo bwado dwaeyo?', zh: '可以試穿嗎？' },
+                { ko: '다른 사이즈 있어요?', rom: 'dareun saijeu isseoyo?', zh: '有其他尺寸嗎？' },
+                { ko: '봉투 주세요.', rom: 'bongtu juseyo', zh: '請給我袋子' },
+                { ko: '영수증 주세요.', rom: 'yeongsujeung juseyo', zh: '請給我收據' },
+            ],
+            '緊急/生活': [
+                { ko: '도와주세요!', rom: 'dowa juseyo!', zh: '請幫幫我！' },
+                { ko: '화장실이 어디예요?', rom: 'hwajangsiri eodiyeyo?', zh: '廁所在哪裡？' },
+                { ko: '약국이 어디예요?', rom: 'yakgugi eodiyeyo?', zh: '藥局在哪裡？' },
+                { ko: '병원에 가야 해요.', rom: 'byeongwon-e gaya haeyo', zh: '我需要去醫院' },
+                { ko: '길을 잃었어요.', rom: 'gireul ireosseoyo', zh: '我迷路了' },
+                { ko: '한국어를 못해요.', rom: 'hangugeo-reul motaeyo', zh: '我不會說韓文' },
+            ],
+        };
+const DEFAULT_PHRASES = Object.entries(PHRASE_SEED).flatMap(([cat, list]) => list.map((p, i) => ({ id: `p_${cat}_${i}`, cat, ...p })));
+
 // ===== 共用工具 =====
 const clone = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -927,6 +1012,7 @@ const app = createApp({
 
         const systemLogs = ref([]);
         const showDevModal = ref(false);
+        const phraseList = ref(clone(DEFAULT_PHRASES));
 
         const categories = ref([
             { id: 'food', name: '飲食', icon: 'fa-solid fa-utensils', color: 'bg-camel-300' },
@@ -977,6 +1063,7 @@ const app = createApp({
             locations: { path: 'seuol/locations',     target: locations,    storageKey: 'seuol_locations',     fallback: defaultSeoulLocations },
             shopping:  { path: 'seuol/shopping_list', target: shoppingList, storageKey: 'seuol_shopping_list', fallback: [] },
             logs:      { path: 'seuol/systemLogs',    target: systemLogs,   storageKey: 'seuol_systemLogs',    fallback: [] },
+            phrases:   { path: 'seuol/phrases',       target: phraseList,   storageKey: 'seuol_phrases',       fallback: DEFAULT_PHRASES },
         };
 
         // mutator 必須是純函式：收到目前陣列，回傳新陣列（衝突重試時會再執行一次）
@@ -1150,7 +1237,7 @@ const app = createApp({
                 return;
             }
 
-            const requiredInitialSnapshots = 9;
+            const requiredInitialSnapshots = 10;
             let initialLoadFailed = false;
             const checkLoad = (key) => {
                 receivedInitialSnapshots.add(key);
@@ -1174,7 +1261,10 @@ const app = createApp({
                     if (JSON.stringify(cfg.target.value) !== JSON.stringify(next)) cfg.target.value = next;
                     if (key === 'expenses') ensureExpenseIds();
                     checkLoad(key);
-                }, (e) => onLoadError(cfg.path, e));
+                }, (e) => {
+                    if (key === 'phrases') { console.warn('韓文卡片讀取失敗，改用預設卡片（請確認資料庫規則有開放 seuol/phrases）', e); checkLoad(key); return; }
+                    onLoadError(cfg.path, e);
+                });
             });
             onValue(dbRef(db, 'seuol/budgets'), (s) => { const val = s.val() || {}; userBudgets.value = val; if (currentUser.value && val[currentUser.value] !== undefined) myBudgetTWD.value = Number(val[currentUser.value]) || 0; checkLoad('budgets'); }, (e) => onLoadError('seuol/budgets', e));
             onValue(dbRef(db, 'seuol/exchangeRate'), (s) => { const val = Number(s.val()); if (Number.isFinite(val) && val > 0) exchangeRate.value = val; checkLoad('exchangeRate'); }, (e) => onLoadError('seuol/exchangeRate', e));
@@ -1257,12 +1347,12 @@ const app = createApp({
         const askDelete = (type, id, label = '') => { confirmModal.value = { show: true, title: '確定刪除?', message: label || '刪除後所有成員都會同步移除', targetId: id, targetType: type }; };
         const confirmAction = () => {
             const { targetType, targetId } = confirmModal.value;
-            const map = { traffic: ['traffic', '刪除行程'], location: ['locations', '刪除地點'], shopping: ['shopping', '刪除購物清單'], expense: ['expenses', '刪除支出'] };
+            const map = { traffic: ['traffic', '刪除行程'], location: ['locations', '刪除地點'], shopping: ['shopping', '刪除購物清單'], expense: ['expenses', '刪除支出'], phrase: ['phrases', '刪除韓文卡片'] };
             const [listKey, logMsg] = map[targetType] || [];
             if (listKey) {
                 const target = LISTS[listKey].target.value.find(x => x.id === targetId);
                 mutateList(listKey, arr => arr.filter(x => x.id !== targetId));
-                const name = target ? (target.isPrivate ? '(私人)' : (target.description || target.destination || target.name || '')) : '';
+                const name = target ? (target.isPrivate ? '(私人)' : (target.description || target.destination || target.name || target.zh || '')) : '';
                 addLog('刪除', `${logMsg}: ${name}`);
             }
             confirmModal.value.show = false; showToast('已刪除');
@@ -1512,53 +1602,47 @@ const app = createApp({
 
         // ===== 功能：常用韓文卡片 =====
         const toolsSection = ref('phrase');
-        const PHRASES = {
-            '交通': [
-                { ko: '이 주소로 가 주세요.', rom: 'i juso-ro ga juseyo', zh: '請載我到這個地址' },
-                { ko: '인천공항 제1터미널로 가 주세요.', rom: 'incheon-gonghang je-il teomineol-lo ga juseyo', zh: '請到仁川機場第一航廈' },
-                { ko: '여기서 세워 주세요.', rom: 'yeogiseo sewo juseyo', zh: '請在這裡停車' },
-                { ko: '트렁크 좀 열어 주세요.', rom: 'teureongkeu jom yeoreo juseyo', zh: '請幫我開後車廂' },
-                { ko: '카드로 결제할게요.', rom: 'kadeu-ro gyeoljehalgeyo', zh: '我要刷卡付款' },
-                { ko: '이 역은 어디예요?', rom: 'i yeogeun eodiyeyo?', zh: '這個車站在哪裡？' },
-            ],
-            '素食/餐廳': [
-                { ko: '저는 비건이에요. 고기, 생선, 계란, 우유를 안 먹어요.', rom: 'jeoneun bigeon-ieyo. gogi, saengseon, gyeran, uyu-reul an meogeoyo', zh: '我吃全素，不吃肉、魚、蛋、奶' },
-                { ko: '고기 빼 주세요.', rom: 'gogi ppae juseyo', zh: '請不要放肉' },
-                { ko: '멸치 육수나 젓갈이 들어가나요?', rom: 'myeolchi yuksu-na jeotgari deureoganayo?', zh: '有用小魚乾高湯或醃海鮮（魚露）嗎？' },
-                { ko: '네 명이에요.', rom: 'ne myeong-ieyo', zh: '我們 4 位' },
-                { ko: '덜 맵게 해 주세요.', rom: 'deol maepge hae juseyo', zh: '請做不要太辣' },
-                { ko: '물 좀 주세요.', rom: 'mul jom juseyo', zh: '請給我水' },
-                { ko: '포장해 주세요.', rom: 'pojanghae juseyo', zh: '請幫我打包／外帶' },
-                { ko: '따로 계산해 주세요.', rom: 'ttaro gyesanhae juseyo', zh: '請分開結帳' },
-                { ko: '계산해 주세요.', rom: 'gyesanhae juseyo', zh: '請結帳' },
-            ],
-            '購物/退稅': [
-                { ko: '이거 얼마예요?', rom: 'igeo eolmayeyo?', zh: '這個多少錢？' },
-                { ko: '택스 리펀 되나요?', rom: 'taekseu ripeon doenayo?', zh: '可以退稅嗎？' },
-                { ko: '즉시 환급 되나요?', rom: 'jeuksi hwangeup doenayo?', zh: '可以現場直接退稅嗎？' },
-                { ko: '영수증 한 장으로 해 주세요.', rom: 'yeongsujeung han jang-euro hae juseyo', zh: '請開在同一張收據（湊滿退稅門檻）' },
-                { ko: '입어 봐도 돼요?', rom: 'ibeo bwado dwaeyo?', zh: '可以試穿嗎？' },
-                { ko: '다른 사이즈 있어요?', rom: 'dareun saijeu isseoyo?', zh: '有其他尺寸嗎？' },
-                { ko: '봉투 주세요.', rom: 'bongtu juseyo', zh: '請給我袋子' },
-                { ko: '영수증 주세요.', rom: 'yeongsujeung juseyo', zh: '請給我收據' },
-            ],
-            '緊急/生活': [
-                { ko: '도와주세요!', rom: 'dowa juseyo!', zh: '請幫幫我！' },
-                { ko: '화장실이 어디예요?', rom: 'hwajangsiri eodiyeyo?', zh: '廁所在哪裡？' },
-                { ko: '약국이 어디예요?', rom: 'yakgugi eodiyeyo?', zh: '藥局在哪裡？' },
-                { ko: '병원에 가야 해요.', rom: 'byeongwon-e gaya haeyo', zh: '我需要去醫院' },
-                { ko: '길을 잃었어요.', rom: 'gireul ireosseoyo', zh: '我迷路了' },
-                { ko: '한국어를 못해요.', rom: 'hangugeo-reul motaeyo', zh: '我不會說韓文' },
-            ],
-        };
-        const phraseCategories = ['地址', ...Object.keys(PHRASES)];
+        const phraseCategories = computed(() => ['地址', ...Array.from(new Set(phraseList.value.map(p => p.cat || '其他')))]);
         const phraseCat = ref('地址');
         const addressCards = computed(() => locations.value.map(l => {
             const desc = String(l.description || '');
             const m = desc.match(HANGUL_PAREN) || desc.match(/([가-힣][가-힣\s\d\-]+)/);
             return m ? { ko: m[1].trim(), rom: '', zh: l.name, pre: '이 주소로 가 주세요 · 請載我到這裡' } : null;
         }).filter(Boolean));
-        const currentPhrases = computed(() => phraseCat.value === '地址' ? addressCards.value : (PHRASES[phraseCat.value] || []));
+        const currentPhrases = computed(() => phraseCat.value === '地址' ? addressCards.value : phraseList.value.filter(p => (p.cat || '其他') === phraseCat.value));
+        const phraseEditor = ref({ show: false, id: null, ko: '', rom: '', zh: '', cat: '', newCat: '' });
+        const openPhraseEditor = (p = null) => {
+            const cat = p ? (p.cat || '其他') : (phraseCat.value === '地址' ? '交通' : phraseCat.value);
+            phraseEditor.value = { show: true, id: p ? p.id : null, ko: p ? p.ko : '', rom: p ? (p.rom || '') : '', zh: p ? p.zh : '', cat, newCat: '' };
+        };
+        const savePhrase = () => {
+            const ed = phraseEditor.value;
+            const cat = (ed.newCat || '').trim() || ed.cat || '其他';
+            if (!ed.ko.trim() || !ed.zh.trim()) { showToast('請填寫韓文與中文意思', 'error'); return; }
+            if (cat === '地址') { showToast('「地址」分類由地圖頁自動產生，請換個分類名稱', 'error'); return; }
+            const data = { ko: ed.ko.trim(), rom: (ed.rom || '').trim(), zh: ed.zh.trim(), cat };
+            if (ed.id) {
+                const id = ed.id;
+                mutateList('phrases', arr => arr.map(p => p.id === id ? { ...p, ...data, id } : p));
+                addLog('韓文卡片', `修改：${data.zh}`);
+            } else {
+                const item = { id: uid(), ...data };
+                mutateList('phrases', arr => [...arr, item]);
+                addLog('韓文卡片', `新增：${data.zh}`);
+            }
+            phraseCat.value = cat; phraseEditor.value.show = false; showToast('已儲存韓文卡片');
+        };
+        const deletePhrase = () => { const ed = phraseEditor.value; phraseEditor.value.show = false; askDelete('phrase', ed.id, `「${ed.zh}」刪除後所有成員都會同步移除`); };
+        const restoreDefaultPhrases = () => {
+            const missing = DEFAULT_PHRASES.filter(d => !phraseList.value.some(p => p.id === d.id));
+            if (!missing.length) { showToast('預設卡片都還在', 'success'); return; }
+            mutateList('phrases', arr => [...arr, ...clone(DEFAULT_PHRASES).filter(d => !arr.some(p => p.id === d.id))]);
+            addLog('韓文卡片', `補回 ${missing.length} 張預設卡片`); showToast(`已補回 ${missing.length} 張預設卡片`);
+        };
+        const translateUrl = (svc, text) => {
+            const t = encodeURIComponent(text || '');
+            return svc === 'papago' ? `https://papago.naver.com/?sk=zh-TW&tk=ko&st=${t}` : `https://translate.google.com/?sl=zh-TW&tl=ko&text=${t}&op=translate`;
+        };
         const phraseModal = ref({ show: false, ko: '', rom: '', zh: '', pre: '' });
         const openPhrase = (p) => { phraseModal.value = { show: true, pre: '', rom: '', ...p }; };
         const speak = (text) => {
@@ -1571,7 +1655,7 @@ const app = createApp({
             window.speechSynthesis.speak(u);
         };
 
-        const anyModalOpen = computed(() => showImageModal.value || confirmModal.value.show || expenseActionModal.value.show || showPersonalExpenseModal.value || showSettleModal.value || showHistoryModal.value || showTrafficModal.value || showLocationModal.value || showShoppingModal.value || showDevModal.value || navSheet.value.show || phraseModal.value.show);
+        const anyModalOpen = computed(() => showImageModal.value || confirmModal.value.show || expenseActionModal.value.show || showPersonalExpenseModal.value || showSettleModal.value || showHistoryModal.value || showTrafficModal.value || showLocationModal.value || showShoppingModal.value || showDevModal.value || navSheet.value.show || phraseModal.value.show || phraseEditor.value.show);
         watch(anyModalOpen, (val) => { if (val) document.body.classList.add('modal-open'); else document.body.classList.remove('modal-open'); });
 
         // ===== 備份匯出 =====
@@ -1610,7 +1694,7 @@ const app = createApp({
             rateLocked, editingRate, rateInput, startEditRate, saveManualRate, unlockRate, exportBackup, exportCSV,
             dailySummary, selectedDaySummary, tripDayLabel,
             taxStatusList, taxLabel, expKRW, formKRW, taxScope, taxItems, taxCandidates, taxSummary, myInstantKRW, setTaxStatus, INSTANT_TRIP_LIMIT, INSTANT_RECEIPT_LIMIT, TAX_EST_RATE,
-            navSheet, openNav, mapUrl, toolsSection, phraseCategories, phraseCat, currentPhrases, phraseModal, openPhrase, speak
+            navSheet, openNav, mapUrl, toolsSection, phraseCategories, phraseCat, currentPhrases, phraseModal, openPhrase, speak, phraseEditor, openPhraseEditor, savePhrase, deletePhrase, restoreDefaultPhrases, translateUrl
         };
     }
 }).mount('#app');
