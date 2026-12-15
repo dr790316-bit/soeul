@@ -150,9 +150,9 @@
             </div>
             <div class="flex justify-between items-center px-1">
                 <nav class="flex space-x-2 mx-auto w-full justify-between max-w-[340px]">
-                    <button v-for="tab in ['traffic', 'split', 'map', 'accounting', 'info']" :key="tab" @click="currentTab = tab" :class="currentTab === tab ? 'text-clover-500' : 'text-stone hover:text-clover-400'" class="flex flex-col items-center transition-all duration-500 group relative py-2 px-2 flex-1">
-                        <div class="relative"><i :class="{ 'traffic': 'fa-solid fa-calendar-day', 'split': 'fa-solid fa-won-sign', 'map': 'fa-regular fa-map', 'accounting': 'fa-solid fa-wallet', 'info': 'fa-solid fa-basket-shopping' }[tab]" class="text-lg mb-2 transition-transform duration-300" :class="currentTab === tab ? '-translate-y-1' : ''"></i></div>
-                        <span class="text-[10px] font-bold tracking-widest opacity-0 group-hover:opacity-100 transition-opacity absolute -bottom-1">{{ tabNameMap[tab] }}</span>
+                    <button v-for="tab in ['traffic', 'split', 'map', 'accounting', 'info', 'tools']" :key="tab" @click="currentTab = tab" :class="currentTab === tab ? 'text-clover-500' : 'text-stone hover:text-clover-400'" class="flex flex-col items-center transition-all duration-500 group relative py-2 px-2 flex-1">
+                        <div class="relative"><i :class="{ 'traffic': 'fa-solid fa-calendar-day', 'split': 'fa-solid fa-won-sign', 'map': 'fa-regular fa-map', 'accounting': 'fa-solid fa-wallet', 'info': 'fa-solid fa-basket-shopping', 'tools': 'fa-solid fa-language' }[tab]" class="text-lg mb-2 transition-transform duration-300" :class="currentTab === tab ? '-translate-y-1' : ''"></i></div>
+                        <span class="text-[10px] font-bold tracking-widest transition-opacity absolute -bottom-1" :class="currentTab === tab ? 'opacity-0' : 'opacity-70 [@media(hover:hover)]:opacity-0 group-hover:opacity-100'">{{ tabNameMap[tab] }}</span>
                         <div v-if="currentTab === tab" class="absolute bottom-0 w-1.5 h-1.5 bg-camel-300 rounded-full"></div>
                     </button>
                 </nav>
@@ -174,30 +174,27 @@
                 <div class="space-y-0 relative min-h-[300px] pt-2">
                     <div v-if="filteredTraffic.length === 0" class="flex flex-col items-center justify-center py-20 text-stone/50"><i class="fa-solid fa-compass text-4xl mb-4 opacity-40 text-camel-300 animate-pulse"></i><p class="font-light text-xs tracking-[0.2em]">NO SCHEDULE</p></div>
                     <div v-if="filteredTraffic.length > 0" class="absolute top-6 bottom-12 left-[4.5rem] w-[1.5px] timeline-line z-0"></div>
-                    <div v-if="isToday" class="absolute left-[4.5rem] w-full z-0 pointer-events-none" :style="{ top: currentTimePercent + '%' }">
-                         <div class="w-3 h-3 bg-camel-300 rounded-full absolute -left-1.5 -top-1.5 ring-4 ring-camel-300/30"></div>
-                         <div class="h-[1px] bg-camel-300/60 w-full border-t border-dashed border-camel-300"></div>
-                    </div>
-                    <div v-for="item in filteredTraffic" :key="item.id" class="relative z-10 mb-6 last:mb-0 group">
+                    <div v-for="(item, idx) in filteredTraffic" :key="item.id" class="relative z-10 mb-6 last:mb-0 group transition-opacity" :class="isToday && idx < currentItemIndex ? 'opacity-50' : ''">
                          <div class="flex items-start">
                             <div class="w-[4.5rem] flex flex-col items-center pt-2 mr-4 flex-shrink-0 bg-washi z-10">
                                 <span class="text-sm font-bold text-clover-500 tracking-wide font-mono">{{ item.time }}</span>
                                 <span v-if="item.endTime" class="text-[10px] text-stone font-mono mt-1">{{ item.endTime }}</span>
                                 <div class="w-8 h-8 rounded-full bg-white border border-camel-200 text-clover-500 flex items-center justify-center text-sm shadow-sm mt-3 mb-2 transition-transform group-hover:scale-110"><i :class="getTransportIcon(item.type)"></i></div>
                             </div>
-                            <div class="flex-1 bg-white rounded-[24px] p-5 shadow-card hover:shadow-soft transition-all duration-300 border border-stone/15 hover:border-camel-300 relative overflow-hidden">
+                            <div class="flex-1 bg-white rounded-[24px] p-5 shadow-card hover:shadow-soft transition-all duration-300 border relative overflow-hidden" :class="isToday && idx === currentItemIndex ? 'border-camel-300 ring-2 ring-camel-300/40' : 'border-stone/15 hover:border-camel-300'">
                                 <div class="flex justify-between items-start mb-2 relative">
                                     <div>
-                                        <div class="text-[9px] text-camel-400 font-bold tracking-widest uppercase mb-1 flex items-center"><span class="w-1.5 h-1.5 bg-camel-300 rounded-full mr-1.5"></span>行程位置</div>
+                                        <div class="text-[9px] text-camel-400 font-bold tracking-widest uppercase mb-1 flex items-center"><span class="w-1.5 h-1.5 bg-camel-300 rounded-full mr-1.5"></span>行程位置<span v-if="isToday && idx === currentItemIndex" class="ml-2 bg-camel-300 text-white px-1.5 py-[1px] rounded text-[8px] animate-pulse">NOW</span></div>
                                         <h3 class="text-base font-bold text-sumi leading-snug">{{ item.destination }}</h3>
                                     </div>
                                     <div class="flex space-x-2 pl-2">
-                                        <a v-if="item.url" :href="item.url" target="_blank" class="w-8 h-8 bg-clover-50 text-clover-500 rounded-full flex items-center justify-center hover:bg-clover-500 hover:text-white transition-colors shadow-sm"><i class="fa-solid fa-link text-xs"></i></a>
-                                        <a v-if="item.ticketUrl" :href="item.ticketUrl" target="_blank" class="w-8 h-8 bg-camel-50 text-camel-400 rounded-full flex items-center justify-center hover:bg-camel-300 hover:text-white transition-colors shadow-sm"><i class="fa-solid fa-ticket text-xs"></i></a>
+                                        <button v-if="item.type !== 'plane'" @click="openNav(item)" class="w-8 h-8 bg-camel-300 text-white rounded-full flex items-center justify-center shadow-sm active:scale-95 transition" aria-label="導航"><i class="fa-solid fa-location-arrow text-xs"></i></button>
+                                        <a v-if="safeUrl(item.url)" :href="safeUrl(item.url)" target="_blank" rel="noopener" class="w-8 h-8 bg-clover-50 text-clover-500 rounded-full flex items-center justify-center hover:bg-clover-500 hover:text-white transition-colors shadow-sm"><i class="fa-solid fa-link text-xs"></i></a>
+                                        <a v-if="safeUrl(item.ticketUrl)" :href="safeUrl(item.ticketUrl)" target="_blank" rel="noopener" class="w-8 h-8 bg-camel-50 text-camel-400 rounded-full flex items-center justify-center hover:bg-camel-300 hover:text-white transition-colors shadow-sm"><i class="fa-solid fa-ticket text-xs"></i></a>
                                     </div>
                                 </div>
                                 <p v-if="item.description" class="text-xs text-sumi/80 leading-relaxed whitespace-pre-wrap relative z-10 pl-3 border-l-2 border-camel-300">{{ item.description }}</p>
-                                <div v-if="!isLocked" class="flex justify-end space-x-3 mt-4 pt-3 border-t border-stone/10 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div v-if="!isLocked" class="flex justify-end space-x-3 mt-4 pt-3 border-t border-stone/10 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100">
                                     <button @click="copyTraffic(item)" class="text-xs text-stone hover:text-clover-500 transition-colors flex items-center"><i class="fa-regular fa-copy mr-1"></i> Copy</button>
                                     <button @click="editTraffic(item)" class="text-xs text-stone hover:text-clover-500 transition-colors flex items-center"><i class="fa-solid fa-pen mr-1"></i> Edit</button>
                                     <button @click="askDelete('traffic', item.id)" class="text-xs text-stone hover:text-red-500 transition-colors flex items-center"><i class="fa-solid fa-trash-can mr-1"></i> Delete</button>
@@ -215,7 +212,11 @@
                     <div class="text-[10px] text-stone tracking-widest font-bold uppercase">匯率</div>
                     <div class="flex items-center space-x-2 bg-white px-4 py-2 rounded-full shadow-sm border border-stone/20">
                         <span class="text-xs text-stone">KRW 1,000 = TWD</span>
-                        <span class="w-14 text-right font-bold text-clover-500 bg-transparent border-b border-dotted border-camel-300 text-sm pb-0.5">{{ (exchangeRate * 1000).toFixed(1) }}</span>
+                        <input v-if="editingRate" v-model="rateInput" type="number" step="0.01" inputmode="decimal" @keyup.enter="saveManualRate" class="w-16 text-right font-bold text-clover-500 border-b border-camel-300 text-sm outline-none" autofocus>
+                        <button v-else @click="startEditRate" class="w-14 text-right font-bold text-clover-500 border-b border-dotted border-camel-300 text-sm pb-0.5">{{ (exchangeRate * 1000).toFixed(2) }}</button>
+                        <button v-if="editingRate" @click="saveManualRate" class="text-[10px] font-bold text-white bg-clover-500 px-2 py-0.5 rounded">鎖定</button>
+                        <button v-else-if="rateLocked" @click="unlockRate" class="text-[9px] font-bold text-camel-500 bg-camel-50 px-1.5 py-0.5 rounded" title="點擊改回自動匯率"><i class="fa-solid fa-lock mr-0.5"></i>手動</button>
+                        <span v-else class="text-[9px] text-stone">自動</span>
                     </div>
                 </div>
                 
@@ -232,13 +233,20 @@
                         <div class="grid grid-cols-6 gap-2 mb-2">
                             <button v-for="cat in categories" :key="cat.id" @click="newExpense.category = cat.id" :class="newExpense.category === cat.id ? 'bg-clover-500 text-white shadow-md' : 'bg-stone/10 text-stone hover:bg-clover-50 hover:text-clover-500'" class="flex flex-col items-center justify-center py-2 rounded-xl transition-all"><i :class="cat.icon" class="text-sm mb-1"></i><span class="text-[8px] font-bold">{{ cat.name }}</span></button>
                         </div>
-                        <input v-model="newExpense.description" placeholder="項目名稱..." class="w-full bg-clover-50/60 border border-stone/10 rounded-2xl p-4 text-sm text-sumi focus:ring-2 focus:ring-camel-300 outline-none placeholder-stone" enterkeyhint="next">
+                        <div class="flex space-x-2">
+                            <input v-model="newExpense.description" placeholder="項目名稱..." class="flex-1 min-w-0 bg-clover-50/60 border border-stone/10 rounded-2xl p-4 text-sm text-sumi focus:ring-2 focus:ring-camel-300 outline-none placeholder-stone" enterkeyhint="next">
+                            <input v-model="newExpense.date" type="date" class="w-[8.5rem] bg-clover-50/60 border border-stone/10 rounded-2xl px-3 text-xs text-sumi font-mono focus:ring-2 focus:ring-camel-300 outline-none">
+                        </div>
                         <div class="flex space-x-3 relative">
                             <div class="flex-1 relative">
                                 <span class="absolute left-4 top-4 text-stone text-sm font-bold">{{ currencyMode === 'KRW' ? '₩' : '$' }}</span>
                                 <input v-model.number="newExpense.inputAmount" type="number" min="0" step="any" inputmode="decimal" placeholder="0" class="w-full pl-8 bg-clover-50/60 border border-stone/10 rounded-2xl p-4 text-sm text-sumi focus:ring-2 focus:ring-camel-300 outline-none font-mono" enterkeyhint="done" onclick="this.select()">
                             </div>
                             <div class="flex items-center justify-center px-4 bg-camel-50 rounded-2xl min-w-[90px] border border-camel-200"><div class="text-right"><div class="text-[9px] text-camel-500 uppercase tracking-wide font-bold">NT$</div><div class="text-xs text-sumi font-bold">{{ calculatedTWD.toLocaleString() }}</div></div></div>
+                        </div>
+                        <div v-if="formKRW >= 15000" class="bg-camel-50/60 border border-camel-200 rounded-2xl p-3">
+                            <div class="flex justify-between items-center mb-2"><span class="text-[10px] font-bold text-camel-500 tracking-widest"><i class="fa-solid fa-receipt mr-1"></i>退稅 TAX REFUND</span><span v-if="newExpense.taxRefund === 'instant' && formKRW >= INSTANT_RECEIPT_LIMIT" class="text-[9px] text-red-500 font-bold">單筆 ≥ ₩1,000,000 不能現場退</span><span v-else class="text-[9px] text-stone">滿 ₩15,000 可退稅</span></div>
+                            <div class="grid grid-cols-4 gap-1.5"><button v-for="t in taxStatusList" :key="t.id" @click="newExpense.taxRefund = t.id" :class="newExpense.taxRefund === t.id ? 'bg-camel-300 text-white shadow-sm' : 'bg-white text-stone border border-stone/15'" class="py-1.5 rounded-lg text-[10px] font-bold transition">{{ t.name }}</button></div>
                         </div>
                         <div class="pt-2">
                             <label class="text-[10px] text-stone tracking-widest uppercase block mb-3 ml-1 font-bold">付款人</label>
@@ -273,14 +281,37 @@
                     <h3 class="text-[10px] text-stone tracking-widest uppercase pl-4 mb-2 font-bold">近期旅遊支出明細</h3>
                     <div class="flex space-x-2 overflow-x-auto no-scrollbar pb-3 px-2">
                         <button @click="selectedDateFilter = 'ALL'" :class="selectedDateFilter === 'ALL' ? 'bg-clover-500 text-white shadow-md' : 'bg-white text-stone border border-stone/20'" class="px-4 py-1.5 rounded-full text-[10px] font-bold tracking-wide transition-all whitespace-nowrap">ALL</button>
-                        <button v-for="date in uniqueDates" :key="date" @click="selectedDateFilter = date" :class="selectedDateFilter === date ? 'bg-camel-300 text-white shadow-md' : 'bg-white text-stone border border-stone/20'" class="px-4 py-1.5 rounded-full text-[10px] font-bold tracking-wide transition-all whitespace-nowrap">{{ date.substring(5) }}</button>
+                        <button v-for="date in splitDates" :key="date" @click="selectedDateFilter = date" :class="selectedDateFilter === date ? 'bg-camel-300 text-white shadow-md' : 'bg-white text-stone border border-stone/20'" class="px-4 py-1.5 rounded-full text-[10px] font-bold tracking-wide transition-all whitespace-nowrap">{{ date.substring(5) }}</button>
                     </div>
                     <div v-if="selectedDateFilter === 'ALL'" class="bg-clover-50 rounded-xl p-3 mx-2 flex justify-between items-center border border-clover-200 animate-fade-in-up mb-2">
                         <span class="text-xs text-clover-500 font-bold"><i class="fa-solid fa-coins mr-2 text-camel-300"></i>本次旅遊花費總計</span>
                         <span class="text-sm font-bold text-sumi font-mono">NT$ {{ Math.round(totalExpense).toLocaleString() }}</span>
                     </div>
+                    <!-- 每日花費摘要 -->
+                    <div v-if="selectedDateFilter === 'ALL' && dailySummary.length" class="bg-white rounded-2xl mx-2 border border-stone/15 overflow-hidden mb-2">
+                        <div class="px-4 pt-3 pb-2 text-[10px] text-stone font-bold tracking-widest flex justify-between"><span>每日花費</span><span>總額 / 人均</span></div>
+                        <button v-for="d in dailySummary" :key="d.date" @click="selectedDateFilter = d.date" class="w-full px-4 py-2.5 flex justify-between items-center border-t border-stone/10 active:bg-clover-50/50 text-left">
+                            <div><span class="text-[10px] font-bold text-camel-500 mr-2">{{ tripDayLabel(d.date) }}</span><span class="text-xs font-bold text-sumi">{{ d.date.substring(5) }}</span><span class="text-[10px] text-stone ml-2">{{ d.count }} 筆</span></div>
+                            <div class="text-right font-mono"><span class="text-xs font-bold text-sumi">NT$ {{ Math.round(d.total).toLocaleString() }}</span><span class="text-[10px] text-clover-500 ml-2">/ {{ Math.round(d.perHead).toLocaleString() }}</span></div>
+                        </button>
+                    </div>
+                    <div v-if="selectedDaySummary" class="bg-gradient-to-br from-clover-500 to-clover-700 text-white rounded-2xl mx-2 p-4 mb-2 animate-fade-in-up">
+                        <div class="flex justify-between items-start mb-3">
+                            <div><div class="text-[10px] opacity-80 tracking-widest">{{ tripDayLabel(selectedDaySummary.date) }} · {{ selectedDaySummary.date.substring(5) }} 公費總額</div><div class="text-xl font-bold font-mono">NT$ {{ Math.round(selectedDaySummary.total).toLocaleString() }}</div><div class="text-[10px] opacity-80 font-mono">≈ ₩ {{ calcKRWFromTWD(selectedDaySummary.total).toLocaleString() }} · {{ selectedDaySummary.count }} 筆</div></div>
+                            <div class="text-right"><div class="text-[10px] opacity-80">人均</div><div class="text-lg font-bold font-mono text-camel-200">NT$ {{ Math.round(selectedDaySummary.perHead).toLocaleString() }}</div><div class="text-[10px] opacity-80 font-mono">≈ ₩ {{ calcKRWFromTWD(selectedDaySummary.perHead).toLocaleString() }}</div></div>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <div v-for="m in members" :key="'ds-'+m" class="bg-white/10 rounded-xl p-2 text-center">
+                                <div class="text-[10px] font-bold truncate">{{ m }}</div>
+                                <div class="text-[11px] font-mono font-bold mt-1">{{ Math.round(selectedDaySummary.byMember[m].share).toLocaleString() }}</div>
+                                <div class="text-[8px] opacity-70">消費</div>
+                                <div class="text-[10px] font-mono text-camel-200 mt-0.5">{{ Math.round(selectedDaySummary.byMember[m].paid).toLocaleString() }}</div>
+                                <div class="text-[8px] opacity-70">墊付</div>
+                            </div>
+                        </div>
+                    </div>
                     <div v-if="filteredHistory.length === 0" class="text-center text-stone py-6 text-xs">No records</div>
-                    <div v-for="(exp, index) in filteredHistory" :key="index" @click="openExpenseAction(exp)" class="bg-white px-5 py-4 rounded-2xl flex justify-between items-start group border border-stone/15 hover:border-camel-300 shadow-sm transition-all cursor-pointer active:scale-[0.98] animate-fade-in-up" :class="exp.type === 'repayment' ? 'border-l-4 border-camel-300 bg-camel-50/30' : ''">
+                    <div v-for="(exp, index) in filteredHistory" :key="exp.id || index" @click="openExpenseAction(exp)" class="bg-white px-5 py-4 rounded-2xl flex justify-between items-start group border border-stone/15 hover:border-camel-300 shadow-sm transition-all cursor-pointer active:scale-[0.98] animate-fade-in-up" :class="exp.type === 'repayment' ? 'border-l-4 border-camel-300 bg-camel-50/30' : ''">
                         <div class="flex items-start space-x-4 overflow-hidden flex-1">
                             <div v-if="exp.type === 'repayment'" class="w-9 h-9 rounded-full bg-camel-100 text-camel-500 flex-shrink-0 flex items-center justify-center text-xs font-bold mt-1"><i class="fa-regular fa-handshake"></i></div>
                             <div v-else class="w-9 h-9 rounded-full bg-clover-50 text-clover-500 flex-shrink-0 flex items-center justify-center text-xs font-bold mt-1">{{ exp.payer.substring(0,1) }}</div>
@@ -289,7 +320,7 @@
                             </div>
                             <div class="min-w-0 flex-1">
                                 <p class="text-sumi text-sm truncate font-bold leading-tight">{{ exp.description }}</p>
-                                <p class="text-[10px] text-stone mt-0.5 mb-1.5">{{ exp.date }} <span class="ml-2 text-clover-500 font-mono">₩{{ calcKRW(exp) }}</span></p>
+                                <p class="text-[10px] text-stone mt-0.5 mb-1.5">{{ exp.date }} <span class="ml-2 text-clover-500 font-mono">₩{{ calcKRW(exp) }}</span><span v-if="exp.taxRefund && exp.taxRefund !== 'none'" class="ml-2 bg-camel-50 text-camel-500 px-1.5 py-[1px] rounded text-[8px] font-bold">退稅·{{ taxLabel(exp.taxRefund) }}</span></p>
                                 <div v-if="!isAllBeneficiaries(exp) && exp.type !== 'repayment'" class="flex flex-wrap gap-1">
                                     <span v-for="b in exp.beneficiaries" :key="b" class="bg-camel-50 text-camel-500 px-1.5 py-[2px] rounded text-[8px] font-bold tracking-wide">{{ b.substring(0,1) }}</span>
                                 </div>
@@ -313,7 +344,7 @@
                                 <div class="flex-1">
                                     <div class="flex items-center space-x-2 mb-1"><i class="fa-solid fa-location-dot text-camel-300"></i><h4 class="text-base font-bold text-sumi">{{ loc.name }}</h4></div>
                                     <p class="text-xs text-sumi/80 pl-6 mb-3">{{ loc.description }}</p>
-                                    <a v-if="loc.url" :href="loc.url" target="_blank" class="inline-flex items-center space-x-1 text-[10px] font-bold text-clover-500 bg-clover-50 px-3 py-1.5 rounded-full ml-6 hover:bg-clover-500 hover:text-white transition"><i class="fa-solid fa-map-location-dot"></i><span>開啟地圖 / Naver Map</span></a>
+                                    <a v-if="safeUrl(loc.url)" :href="safeUrl(loc.url)" target="_blank" rel="noopener" class="inline-flex items-center space-x-1 text-[10px] font-bold text-clover-500 bg-clover-50 px-3 py-1.5 rounded-full ml-6 hover:bg-clover-500 hover:text-white transition"><i class="fa-solid fa-map-location-dot"></i><span>開啟地圖 / Naver Map</span></a>
                                 </div>
                                 <div v-if="!isLocked" class="flex flex-col space-y-2"><button @click="editLocation(loc)" class="w-8 h-8 rounded-full bg-clover-50 text-clover-500 hover:bg-clover-100 flex items-center justify-center"><i class="fa-solid fa-pen text-xs"></i></button><button @click="askDelete('location', loc.id)" class="w-8 h-8 rounded-full bg-stone/10 text-stone hover:text-red-500 flex items-center justify-center"><i class="fa-solid fa-trash-can text-xs"></i></button></div>
                             </div>
@@ -331,8 +362,15 @@
                             <option value="Gangnam">首爾 (江南)</option>
                         </select>
                     </div>
-                    <div v-if="!weatherData.daily" class="text-center py-8 text-stone"><i class="fa-solid fa-spinner fa-spin mb-2"></i></div>
-                    <div v-else class="flex overflow-x-auto no-scrollbar space-x-4 pb-2"><div v-for="(day, index) in 7" :key="index" class="flex-shrink-0 flex flex-col items-center min-w-[4rem] bg-clover-50/70 rounded-2xl py-3 px-1 border border-clover-100"><span class="text-[10px] text-stone font-bold uppercase mb-1">{{ getWeatherDay(index) }}</span><i :class="getWeatherIcon(weatherData.daily.weathercode[index])" class="text-xl text-clover-500 mb-2"></i><div class="flex flex-col items-center text-[10px] font-mono font-bold text-sumi"><span>{{ Math.round(weatherData.daily.temperature_2m_max[index]) }}°</span><span class="text-stone">{{ Math.round(weatherData.daily.temperature_2m_min[index]) }}°</span></div></div></div>
+                    <div v-if="weatherDays.length === 0" class="text-center py-8 text-stone"><i class="fa-solid fa-spinner fa-spin mb-2"></i></div>
+                    <div v-else class="flex overflow-x-auto no-scrollbar space-x-3 pb-2">
+                        <div v-for="d in weatherDays" :key="d.iso" class="flex-shrink-0 flex flex-col items-center min-w-[4rem] rounded-2xl py-3 px-1 border" :class="d.isTrip ? 'bg-camel-50 border-camel-300' : 'bg-clover-50/70 border-clover-100'">
+                            <span class="text-[10px] text-stone font-bold mb-0.5">{{ d.label }}</span>
+                            <span class="text-[9px] mb-1" :class="d.isTrip ? 'text-camel-500 font-bold' : 'text-stone'">{{ d.isTrip ? '旅程' : '週' + d.dow }}</span>
+                            <i :class="getWeatherIcon(d.code)" class="text-xl text-clover-500 mb-2"></i>
+                            <div class="flex flex-col items-center text-[10px] font-mono font-bold text-sumi"><span>{{ Math.round(d.max) }}°</span><span class="text-stone">{{ Math.round(d.min) }}°</span><span v-if="d.pop !== null && d.pop !== undefined" class="text-[9px] text-clover-400 mt-1"><i class="fa-solid fa-droplet text-[7px]"></i> {{ d.pop }}%</span></div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -344,7 +382,7 @@
                          <div class="absolute top-0 right-0 w-32 h-32 bg-camel-300 opacity-20 rounded-full blur-2xl -mr-10 -mt-10"></div>
                          <div class="mb-4 relative z-10">
                             <h2 class="text-[10px] tracking-[0.2em] opacity-80 uppercase mb-2">旅遊預算</h2>
-                            <div class="flex items-baseline space-x-2"><span class="text-xl font-bold">NT$</span><input type="number" min="0" inputmode="decimal" v-model.lazy="myBudgetTWD" @change="saveBudget" onclick="this.select()" class="bg-transparent border-b border-white/30 w-32 text-3xl font-bold font-mono focus:outline-none focus:border-camel-300 text-white placeholder-white/30" placeholder="0"><span class="text-sm opacity-80 font-mono ml-2">≈ ₩ {{ Math.round(myBudgetTWD / exchangeRate).toLocaleString() }}</span></div>
+                            <div class="flex items-baseline space-x-2"><span class="text-xl font-bold">NT$</span><input type="number" min="0" inputmode="decimal" v-model.lazy.number="myBudgetTWD" @change="saveBudget" onclick="this.select()" class="bg-transparent border-b border-white/30 w-32 text-3xl font-bold font-mono focus:outline-none focus:border-camel-300 text-white placeholder-white/30" placeholder="0"><span class="text-sm opacity-80 font-mono ml-2">≈ ₩ {{ Math.round(myBudgetTWD / exchangeRate).toLocaleString() }}</span></div>
                          </div>
                          <div class="relative z-10 flex items-end space-x-3">
                              <div class="flex-shrink-0"><div class="text-[10px] opacity-90 mb-0.5">剩餘旅費</div><div class="text-base font-mono text-white leading-none">NT$ {{ Math.round(myRemaining).toLocaleString() }} <span class="text-[10px] opacity-80">≈ ₩ {{ Math.round(myRemaining / exchangeRate).toLocaleString() }}</span></div></div>
@@ -363,12 +401,12 @@
                             <h3 class="text-xs font-bold text-stone tracking-widest uppercase pl-2 border-l-2 border-camel-300 mb-4 flex justify-between items-center"><span>{{ currentUser }} 的記帳明細</span><span class="bg-clover-50 text-clover-500 px-2 py-0.5 rounded text-[9px] font-bold">My Cost</span></h3>
                             <div class="flex space-x-2 overflow-x-auto no-scrollbar pb-3">
                                 <button @click="accountingDateFilter = 'ALL'" :class="accountingDateFilter === 'ALL' ? 'bg-clover-500 text-white shadow-md' : 'bg-white text-stone border border-stone/20'" class="px-4 py-1.5 rounded-full text-[10px] font-bold tracking-wide transition-all whitespace-nowrap">ALL</button>
-                                <button v-for="date in uniqueDates" :key="date" @click="accountingDateFilter = date" :class="accountingDateFilter === date ? 'bg-camel-300 text-white shadow-md' : 'bg-white text-stone border border-stone/20'" class="px-4 py-1.5 rounded-full text-[10px] font-bold tracking-wide transition-all whitespace-nowrap">{{ date.substring(5) }}</button>
+                                <button v-for="date in myDates" :key="date" @click="accountingDateFilter = date" :class="accountingDateFilter === date ? 'bg-camel-300 text-white shadow-md' : 'bg-white text-stone border border-stone/20'" class="px-4 py-1.5 rounded-full text-[10px] font-bold tracking-wide transition-all whitespace-nowrap">{{ date.substring(5) }}</button>
                             </div>
                         </div>
                         <div class="flex-1 overflow-y-auto px-6 pb-4 space-y-3 scrollbar-thin">
                              <div v-if="filteredMyExpenses.length === 0" class="text-center py-12 text-stone text-xs">無符合條件的消費紀錄</div>
-                             <div v-for="(exp, index) in filteredMyExpenses" :key="index" @click="openExpenseAction(exp)" class="flex justify-between items-center py-3 border-b border-stone/10 last:border-0 group cursor-pointer active:bg-clover-50/40 transition">
+                             <div v-for="(exp, index) in filteredMyExpenses" :key="exp.id || index" @click="openExpenseAction(exp)" class="flex justify-between items-center py-3 border-b border-stone/10 last:border-0 group cursor-pointer active:bg-clover-50/40 transition">
                                 <div class="flex items-center flex-1 min-w-0">
                                     <div class="w-8 h-8 rounded-full flex items-center justify-center text-[10px] mr-3 flex-shrink-0" :class="exp.isPrivate ? 'bg-stone/15 text-sumi' : 'bg-clover-50 text-clover-500'"><i :class="getCategoryIcon(exp.category)"></i></div>
                                     <div class="min-w-0">
@@ -416,7 +454,7 @@
                         <div v-for="item in sortedShoppingList" :key="item.id" class="bg-white rounded-[24px] p-5 shadow-card group relative flex flex-col transition-all duration-300 border border-stone/15" :class="item.isBought ? 'opacity-60 grayscale-[0.8] order-last bg-stone/5' : 'order-first'">
                             <div v-if="item.owner" class="absolute top-4 left-4 z-10"><span class="bg-white/95 backdrop-blur-md text-clover-500 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm border border-stone/15">{{ item.owner }}</span></div>
                             <div class="absolute top-4 right-4 z-10 flex space-x-2">
-                                <a v-if="item.link" :href="item.link" target="_blank" class="w-9 h-9 bg-white/95 backdrop-blur-md rounded-full flex items-center justify-center text-clover-500 shadow-sm border border-stone/15" @click.stop><i class="fa-solid fa-link text-sm"></i></a>
+                                <a v-if="safeUrl(item.link)" :href="safeUrl(item.link)" target="_blank" rel="noopener" class="w-9 h-9 bg-white/95 backdrop-blur-md rounded-full flex items-center justify-center text-clover-500 shadow-sm border border-stone/15" @click.stop><i class="fa-solid fa-link text-sm"></i></a>
                                 <button @click="toggleBought(item)" class="w-9 h-9 backdrop-blur-md rounded-full flex items-center justify-center shadow-sm transition-colors border border-stone/15" :class="item.isBought ? 'bg-camel-300 text-white' : 'bg-white/95 text-stone hover:text-clover-500'"><i class="fa-solid fa-check text-sm"></i></button>
                             </div>
                             <div class="relative w-full aspect-[4/3] mb-4 rounded-2xl overflow-hidden bg-clover-50/50 border border-stone/10">
@@ -445,6 +483,98 @@
                 </div>
             </div>
 
+            <!-- Tools Tab：韓文卡片 / 退稅追蹤 -->
+            <div v-if="currentTab === 'tools'" class="animate-fade-in-up pt-2 space-y-5">
+                <div class="flex bg-clover-50 rounded-2xl p-1 mx-2">
+                    <button @click="toolsSection = 'phrase'" :class="toolsSection === 'phrase' ? 'bg-clover-500 text-white shadow-sm' : 'text-stone'" class="flex-1 py-2 rounded-xl text-xs font-bold transition"><i class="fa-solid fa-language mr-1"></i>韓文卡片</button>
+                    <button @click="toolsSection = 'tax'" :class="toolsSection === 'tax' ? 'bg-clover-500 text-white shadow-sm' : 'text-stone'" class="flex-1 py-2 rounded-xl text-xs font-bold transition"><i class="fa-solid fa-receipt mr-1"></i>退稅追蹤<span v-if="taxSummary.pending" class="ml-1 bg-red-500 text-white rounded-full px-1.5 text-[9px]">{{ taxSummary.pending }}</span></button>
+                </div>
+
+                <div v-if="toolsSection === 'phrase'" class="space-y-4">
+                    <div class="flex space-x-2 overflow-x-auto no-scrollbar px-2 pb-1">
+                        <button v-for="c in phraseCategories" :key="c" @click="phraseCat = c" :class="phraseCat === c ? 'bg-camel-300 text-white shadow-md' : 'bg-white text-stone border border-stone/20'" class="px-4 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition">{{ c }}</button>
+                    </div>
+                    <p class="text-[10px] text-stone px-3">點卡片全螢幕放大給店員或司機看；按喇叭播放韓文發音</p>
+                    <div class="space-y-3 px-1">
+                        <div v-if="currentPhrases.length === 0" class="text-center text-stone text-xs py-8">地圖頁的常用位置加上韓文地址後會出現在這裡</div>
+                        <div v-for="p in currentPhrases" :key="p.ko" @click="openPhrase(p)" class="bg-white rounded-2xl p-4 border border-stone/15 shadow-card flex justify-between items-center cursor-pointer active:scale-[0.98] transition">
+                            <div class="min-w-0 pr-3">
+                                <div class="text-base font-bold text-sumi leading-snug">{{ p.ko }}</div>
+                                <div v-if="p.rom" class="text-[10px] text-stone font-mono mt-0.5">{{ p.rom }}</div>
+                                <div class="text-xs text-clover-500 mt-1">{{ p.zh }}</div>
+                            </div>
+                            <button @click.stop="speak(p.ko)" class="w-10 h-10 flex-shrink-0 rounded-full bg-clover-50 text-clover-500 flex items-center justify-center active:scale-95" aria-label="播放發音"><i class="fa-solid fa-volume-high"></i></button>
+                        </div>
+                    </div>
+                    <div class="bg-red-50 border border-red-100 rounded-2xl p-4 mx-1">
+                        <div class="text-[10px] font-bold text-red-500 tracking-widest mb-3"><i class="fa-solid fa-phone mr-1"></i>緊急電話（韓國）</div>
+                        <div class="grid grid-cols-3 gap-2 text-center">
+                            <a href="tel:112" class="bg-white rounded-xl py-2 border border-red-100"><div class="text-lg font-bold text-red-500">112</div><div class="text-[9px] text-stone">警察</div></a>
+                            <a href="tel:119" class="bg-white rounded-xl py-2 border border-red-100"><div class="text-lg font-bold text-red-500">119</div><div class="text-[9px] text-stone">消防/救護</div></a>
+                            <a href="tel:1330" class="bg-white rounded-xl py-2 border border-red-100"><div class="text-lg font-bold text-red-500">1330</div><div class="text-[9px] text-stone">觀光熱線(有中文)</div></a>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-else class="space-y-4 px-1">
+                    <div class="flex justify-between items-center px-1">
+                        <h3 class="text-[10px] text-stone tracking-widest font-bold border-l-2 border-camel-300 pl-2">退稅總覽</h3>
+                        <div class="flex bg-clover-50 rounded-lg p-0.5">
+                            <button @click="taxScope = 'mine'" :class="taxScope === 'mine' ? 'bg-clover-500 text-white' : 'text-stone'" class="px-3 py-1 rounded-md text-[10px] font-bold">我的</button>
+                            <button @click="taxScope = 'all'" :class="taxScope === 'all' ? 'bg-clover-500 text-white' : 'text-stone'" class="px-3 py-1 rounded-md text-[10px] font-bold">全部</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="bg-white rounded-2xl p-3 border border-amber-200 text-center"><div class="text-[10px] font-bold text-amber-500">待退</div><div class="text-xl font-bold text-sumi">{{ taxSummary.pending }}</div><div class="text-[9px] text-stone font-mono">₩{{ taxSummary.pendingKRW.toLocaleString() }}</div><div class="text-[9px] text-camel-500 font-mono">預估退 ₩{{ Math.round(taxSummary.pendingKRW * TAX_EST_RATE).toLocaleString() }}</div></div>
+                        <div class="bg-white rounded-2xl p-3 border border-camel-200 text-center"><div class="text-[10px] font-bold text-camel-500">現場退</div><div class="text-xl font-bold text-sumi">{{ taxSummary.instant }}</div><div class="text-[9px] text-stone font-mono">₩{{ taxSummary.instantKRW.toLocaleString() }}</div></div>
+                        <div class="bg-white rounded-2xl p-3 border border-stone/15 text-center"><div class="text-[10px] font-bold text-stone">已退</div><div class="text-xl font-bold text-sumi">{{ taxSummary.done }}</div><div class="text-[9px] text-stone font-mono">₩{{ taxSummary.doneKRW.toLocaleString() }}</div></div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-stone/15">
+                        <div class="flex justify-between text-[10px] font-bold mb-2"><span class="text-stone">{{ currentUser }} 的現場退稅額度</span><span class="font-mono text-sumi">₩{{ myInstantKRW.toLocaleString() }} / ₩{{ INSTANT_TRIP_LIMIT.toLocaleString() }}</span></div>
+                        <div class="h-2 bg-stone/15 rounded-full overflow-hidden"><div class="h-full rounded-full" :class="myInstantKRW >= INSTANT_TRIP_LIMIT * 0.9 ? 'bg-red-400' : 'bg-camel-300'" :style="{ width: Math.min(100, myInstantKRW / INSTANT_TRIP_LIMIT * 100) + '%' }"></div></div>
+                    </div>
+                    <div v-if="taxSummary.pending > 0" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-sumi leading-relaxed">
+                        <i class="fa-solid fa-plane-departure text-amber-500 mr-1"></i>還有 <b>{{ taxSummary.pending }}</b> 筆待退稅。Day 5 到仁川機場後先到退稅機（Kiosk）辦理，帶護照、收據和<b>未拆封</b>的商品；如果商品要放託運行李，請在報到託運前先辦。
+                    </div>
+
+                    <div>
+                        <h3 class="text-[10px] text-stone tracking-widest font-bold mb-2 pl-2">退稅明細</h3>
+                        <div v-if="taxItems.length === 0" class="text-center text-stone text-xs py-6 bg-white rounded-2xl border border-stone/10">尚無退稅紀錄。新增 ₩15,000 以上的支出時可以標記退稅狀態</div>
+                        <div class="space-y-2">
+                            <div v-for="e in taxItems" :key="'tax-'+e.id" class="bg-white rounded-2xl p-3 border border-stone/15">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div class="min-w-0"><div class="text-sm font-bold text-sumi truncate">{{ e.description }} <i v-if="e.isPrivate" class="fa-solid fa-lock text-[8px] text-stone"></i></div><div class="text-[10px] text-stone">{{ e.date }} · {{ e.payer }}</div></div>
+                                    <div class="text-right font-mono pl-2"><div class="text-sm font-bold text-sumi">₩{{ expKRW(e).toLocaleString() }}</div><div v-if="expKRW(e) >= INSTANT_RECEIPT_LIMIT && e.taxRefund === 'instant'" class="text-[9px] text-red-500">超過現場退上限</div></div>
+                                </div>
+                                <div class="grid grid-cols-4 gap-1.5"><button v-for="t in taxStatusList" :key="t.id" @click="setTaxStatus(e, t.id)" :class="e.taxRefund === t.id ? 'bg-camel-300 text-white' : 'bg-clover-50/60 text-stone'" class="py-1.5 rounded-lg text-[10px] font-bold transition">{{ t.name }}</button></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="taxCandidates.length">
+                        <h3 class="text-[10px] text-amber-500 tracking-widest font-bold mb-2 pl-2"><i class="fa-solid fa-lightbulb mr-1"></i>這些購物滿 ₩15,000，可能可以退稅</h3>
+                        <div class="space-y-2">
+                            <div v-for="e in taxCandidates" :key="'cand-'+e.id" class="bg-amber-50/50 rounded-2xl p-3 border border-amber-100 flex justify-between items-center">
+                                <div class="min-w-0"><div class="text-xs font-bold text-sumi truncate">{{ e.description }}</div><div class="text-[10px] text-stone font-mono">{{ e.date }} · ₩{{ expKRW(e).toLocaleString() }}</div></div>
+                                <div class="flex space-x-1 pl-2 flex-shrink-0">
+                                    <button @click="setTaxStatus(e, 'instant')" class="px-2 py-1 rounded-lg bg-white text-camel-500 text-[10px] font-bold border border-camel-200">現場退</button>
+                                    <button @click="setTaxStatus(e, 'pending')" class="px-2 py-1 rounded-lg bg-white text-amber-500 text-[10px] font-bold border border-amber-200">待退</button>
+                                    <button @click="setTaxStatus(e, 'none')" class="px-2 py-1 rounded-lg bg-white text-stone text-[10px] font-bold border border-stone/20">不退</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-clover-50 rounded-2xl p-4 text-[10px] text-clover-500 leading-relaxed border border-clover-100">
+                        <div class="font-bold mb-1"><i class="fa-solid fa-circle-info mr-1"></i>退稅規則速查</div>
+                        • 有 Tax Free 標誌的店，單張收據（含稅）滿 ₩15,000 就能退稅，結帳要出示護照<br>
+                        • 現場退稅：單筆未滿 ₩1,000,000，整趟合計 ₩5,000,000 以內；記帳時請填實際付的金額（已扣稅）<br>
+                        • 實際退回金額依各退稅公司的級距而定，約為消費金額的 5–8%，這裡的預估以 5% 計算<br>
+                        • 商品要在購買後 3 個月內帶出境，退稅時要保持未拆封
+                    </div>
+                </div>
+            </div>
+
         </main>
 
         <!-- Modals for Add/Edit -->
@@ -458,6 +588,10 @@
                         <div class="flex-1 relative"><span class="absolute left-4 top-4 text-stone text-sm font-bold">₩</span><input v-model.number="personalExpenseData.amount" type="number" min="0" step="any" inputmode="decimal" placeholder="0" class="w-full pl-8 bg-clover-50/60 border border-stone/15 rounded-2xl p-4 text-sm text-sumi focus:ring-2 focus:ring-camel-300 outline-none font-mono" enterkeyhint="done" onclick="this.select()"></div>
                         <div class="flex items-center justify-center px-4 bg-camel-50 rounded-2xl min-w-[90px] border border-camel-200"><div class="text-right"><div class="text-[9px] text-camel-500 uppercase tracking-wide font-bold">NT$</div><div class="text-xs text-sumi font-bold">{{ Math.round(personalExpenseData.amount * exchangeRate).toLocaleString() }}</div></div></div>
                     </div>
+                    <div v-if="(Number(personalExpenseData.amount) || 0) >= 15000" class="bg-camel-50/60 border border-camel-200 rounded-2xl p-3">
+                            <div class="flex justify-between items-center mb-2"><span class="text-[10px] font-bold text-camel-500 tracking-widest"><i class="fa-solid fa-receipt mr-1"></i>退稅 TAX REFUND</span><span v-if="personalExpenseData.taxRefund === 'instant' && (Number(personalExpenseData.amount) || 0) >= INSTANT_RECEIPT_LIMIT" class="text-[9px] text-red-500 font-bold">單筆 ≥ ₩1,000,000 不能現場退</span><span v-else class="text-[9px] text-stone">滿 ₩15,000 可退稅</span></div>
+                            <div class="grid grid-cols-4 gap-1.5"><button v-for="t in taxStatusList" :key="t.id" @click="personalExpenseData.taxRefund = t.id" :class="personalExpenseData.taxRefund === t.id ? 'bg-camel-300 text-white shadow-sm' : 'bg-white text-stone border border-stone/15'" class="py-1.5 rounded-lg text-[10px] font-bold transition">{{ t.name }}</button></div>
+                        </div>
                     <button @click="savePersonalExpense" :disabled="isSubmitting" class="w-full mt-2 py-4 rounded-2xl bg-clover-500 text-white text-sm font-bold transition duration-300 flex items-center justify-center disabled:opacity-50"><span v-if="isSubmitting"><i class="fa-solid fa-spinner fa-spin mr-2"></i> 處理中...</span><span v-else><i class="fa-solid fa-lock mr-2"></i> 儲存個人支出</span></button>
                 </div>
             </div>
@@ -497,6 +631,7 @@
                     <div class="grid grid-cols-5 gap-2"><button v-for="t in ['plane', 'train', 'bus', 'taxi', 'walk']" :key="t" @click="trafficModalData.type = t" :class="trafficModalData.type === t ? 'bg-clover-500 text-white shadow-md' : 'bg-clover-50 text-stone'" class="p-3 rounded-2xl flex justify-center items-center aspect-square"><i :class="getTransportIcon(t)" class="text-lg"></i></button></div>
                     <div class="grid grid-cols-2 gap-4"><div><label class="text-[10px] font-bold text-stone tracking-widest block mb-2">START</label><input v-model="trafficModalData.time" type="time" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm font-mono"></div><div><label class="text-[10px] font-bold text-stone tracking-widest block mb-2">END</label><input v-model="trafficModalData.endTime" type="time" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm font-mono"></div></div>
                     <div><label class="text-[10px] font-bold text-stone tracking-widest block mb-2">DESTINATION</label><input v-model="trafficModalData.destination" type="text" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm"></div>
+                    <div><label class="text-[10px] font-bold text-stone tracking-widest block mb-2">導航關鍵字 (選填)</label><input v-model="trafficModalData.navQuery" type="text" placeholder="韓文或英文店名，多個用 ; 分隔" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm"><p class="text-[9px] text-stone mt-1 ml-1">留空會自動用目的地和備註裡「•」開頭的店名</p></div>
                     <div><label class="text-[10px] font-bold text-stone tracking-widest block mb-2">NOTE</label><textarea v-model="trafficModalData.description" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm h-24 resize-none"></textarea></div>
                     <div class="grid grid-cols-1 gap-3"><input v-model="trafficModalData.url" type="text" placeholder="Info / Naver Map Link" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm"><input v-model="trafficModalData.ticketUrl" type="text" placeholder="Ticket / Reservation Link" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm"></div>
                     <button @click="saveTraffic" class="w-full py-4 rounded-2xl bg-clover-500 text-white font-bold shadow-lg hover:bg-camel-300 mt-2 transition">Save</button>
@@ -537,6 +672,35 @@
             </div>
         </div>
 
+        <!-- 一鍵導航 -->
+        <div v-if="navSheet.show" class="fixed inset-0 bg-sumi/30 backdrop-blur-sm z-[220] flex items-end sm:items-center justify-center p-4" @click.self="navSheet.show = false">
+            <div class="bg-white w-full sm:max-w-xs rounded-[32px] p-6 shadow-2xl animate-fade-in-up max-h-[80dvh] overflow-y-auto">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="min-w-0"><div class="text-[10px] text-camel-500 font-bold tracking-widest"><i class="fa-solid fa-location-arrow mr-1"></i>一鍵導航</div><h3 class="font-bold text-sumi leading-snug truncate">{{ navSheet.title }}</h3></div>
+                    <button @click="navSheet.show = false" class="text-stone hover:text-sumi pl-2"><i class="fa-solid fa-times text-xl"></i></button>
+                </div>
+                <div v-for="c in navSheet.candidates" :key="c.query" class="py-3 border-b border-stone/10 last:border-0">
+                    <div class="text-sm font-bold text-sumi mb-2">{{ c.label }}</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <a :href="mapUrl('naver', c.query)" target="_blank" rel="noopener" class="py-2 rounded-xl bg-[#03C75A] text-white text-[11px] font-bold text-center">Naver</a>
+                        <a :href="mapUrl('kakao', c.query)" target="_blank" rel="noopener" class="py-2 rounded-xl bg-[#FEE500] text-sumi text-[11px] font-bold text-center">Kakao</a>
+                        <a :href="mapUrl('google', c.query)" target="_blank" rel="noopener" class="py-2 rounded-xl bg-clover-50 text-clover-500 text-[11px] font-bold text-center">Google</a>
+                    </div>
+                </div>
+                <p class="text-[10px] text-stone mt-3 leading-relaxed">在韓國，Naver、Kakao 的步行和大眾運輸路線最準確，用韓文或英文店名搜尋最容易找到。中文名稱可以先試 Google，也可以在編輯行程的「導航關鍵字」填入韓文店名。</p>
+            </div>
+        </div>
+
+        <!-- 韓文卡片全螢幕 -->
+        <div v-if="phraseModal.show" class="fixed inset-0 z-[240] bg-white flex flex-col items-center justify-center p-8 text-center" @click="phraseModal.show = false">
+            <div v-if="phraseModal.pre" class="text-base text-stone mb-6">{{ phraseModal.pre }}</div>
+            <div class="text-4xl font-bold text-sumi leading-snug break-keep">{{ phraseModal.ko }}</div>
+            <div v-if="phraseModal.rom" class="text-sm text-stone font-mono mt-4">{{ phraseModal.rom }}</div>
+            <div class="text-lg text-clover-500 font-bold mt-8">{{ phraseModal.zh }}</div>
+            <button @click.stop="speak(phraseModal.ko)" class="mt-10 px-8 py-3 rounded-full bg-clover-500 text-white font-bold shadow-lg active:scale-95"><i class="fa-solid fa-volume-high mr-2"></i>播放發音</button>
+            <div class="text-[10px] text-stone mt-8">點任意處關閉</div>
+        </div>
+
         <!-- Developer / System Log Modal -->
         <div v-if="showDevModal" class="fixed inset-0 bg-sumi/40 backdrop-blur-sm z-[300] flex items-center justify-center p-4">
             <div class="bg-white w-full max-w-lg rounded-[32px] p-6 shadow-2xl animate-fade-in-up flex flex-col max-h-[90dvh]">
@@ -545,7 +709,11 @@
                     <button @click="showDevModal = false" class="w-8 h-8 rounded-full bg-stone/10 text-stone hover:bg-stone/20 flex items-center justify-center"><i class="fa-solid fa-times"></i></button>
                 </div>
                 <div class="bg-clover-50 text-clover-500 text-[10px] p-3 rounded-xl mb-4 border border-clover-200">
-                    <i class="fa-solid fa-info-circle mr-1"></i> 此處僅顯示最近的操作紀錄供除錯使用。為確保效能，系統快照功能已停用。
+                    <i class="fa-solid fa-info-circle mr-1"></i> 此處僅顯示最近 50 筆操作紀錄。建議出發前與每天晚上各匯出一次備份。
+                </div>
+                <div class="grid grid-cols-2 gap-2 mb-4">
+                    <button @click="exportBackup" class="py-2.5 rounded-xl bg-clover-500 text-white text-xs font-bold"><i class="fa-solid fa-download mr-1"></i>完整備份 (JSON)</button>
+                    <button @click="exportCSV" class="py-2.5 rounded-xl bg-camel-300 text-white text-xs font-bold"><i class="fa-solid fa-file-csv mr-1"></i>分帳明細 (CSV)</button>
                 </div>
                 <div class="flex-1 overflow-y-auto space-y-2 pr-1 scrollbar-thin">
                     <div v-if="!systemLogs || systemLogs.length === 0" class="text-center text-stone py-8 text-xs">No logs available</div>
@@ -566,12 +734,13 @@
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
-import { getDatabase, ref as dbRef, set, onValue } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+import { getDatabase, ref as dbRef, set, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
-import { createApp, ref, computed, onMounted, watch, nextTick } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.js';
+// 鎖定 Vue 版本並使用 production build（舊版 vue@3 未鎖版本，且是開發版較慢）
+import { createApp, ref, computed, onMounted, onUnmounted, watch } from 'https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js';
 
 // VERSION CONTROL
-const APP_VERSION = '2026.12.15.seuol_firebase_anon_v3';
+const APP_VERSION = '2026.12.15.seoul_v4_transaction';
 
 // ===== Firebase：soeultravel 專案 =====
 // Web SDK 設定取自 Firebase 專案設定；Realtime Database 使用 asia-southeast1 執行個體。
@@ -657,23 +826,54 @@ const defaultSeoulLocations = [
     { id: 2026121999, name: '首爾住宿 (合井站)', description: '合井站步行10分鐘｜南韓首爾麻浦區合井洞82-8一樓 (서울 마포구 합정동 82-8)', url: 'https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%20%EB%A7%88%ED%8F%AC%EA%B5%AC%20%ED%95%A9%EC%A0%95%EB%8F%99%2082-8' }
 ];
 
+// ===== 共用工具 =====
+const clone = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// Firebase 陣列可能以 null / 物件(稀疏 key) 形式回傳，一律轉成乾淨陣列
+const normalizeList = (val, fallback = []) => {
+    if (val === null || val === undefined) return clone(fallback);
+    const arr = Array.isArray(val) ? val : Object.values(val);
+    return arr.filter(x => x && typeof x === 'object');
+};
+// 以 Intl 取得首爾時間，不依賴 toLocaleString 字串再解析（各瀏覽器格式不同）
+const KST_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const kstParts = (d = new Date()) => Object.fromEntries(KST_FMT.formatToParts(d).map(p => [p.type, p.value]));
+const getKoreaDateStr = () => { const p = kstParts(); return `${p.year}/${p.month}/${p.day}`; };
+const getKoreaTimeStr = () => { const p = kstParts(); return `${p.hour}:${p.minute}`; };
+const normDate = (s) => { const [y, m, d] = String(s || '').split(/[\/-]/); return (y && m && d) ? `${y}/${m.padStart(2, '0')}/${d.padStart(2, '0')}` : String(s || ''); };
+const toInputDate = (s) => normDate(s).replace(/\//g, '-');
+const fromInputDate = (s) => normDate(s);
+const dateKey = (s) => Number(normDate(s).replace(/\//g, '')) || 0;
+const toMin = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+const TRIP_START_UTC = Date.UTC(2026, 11, 19);
+const TRIP_END_ISO = '2026-12-23';
+// 只允許 http(s) 與常用地圖 App 連結，阻擋 javascript: 等危險協定；沒寫協定的自動補 https://
+const safeUrl = (u) => {
+    const s = String(u || '').trim();
+    if (!s) return '';
+    if (/^(https?|nmap|kakaomap|tel):/i.test(s)) return s;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return '';
+    return 'https://' + s;
+};
+
 const app = createApp({
     setup() {
-        const isRemoteUpdate = ref(false);
         const isLoading = ref(true);
         const loadingTooLong = ref(false);
-        const isSubmitting = ref(false); 
+        const isSubmitting = ref(false);
         const isProcessingImg = ref(false);
         const currentUser = ref(null);
-        const isLocked = ref(false); 
+        const isLocked = ref(false);
         const isOnline = ref(navigator.onLine);
-        const isFirebaseReady = ref(false);
+        const isFirebaseReady = ref(false);   // 初始快照已全部到齊
+        const cloudEnabled = ref(false);      // 已登入且已開始監聽，可寫入雲端（離線時 SDK 會排隊）
+        const now = ref(Date.now());
 
         const currentTab = ref('traffic');
-        const tabNameMap = { 'traffic': '行程', 'split': '分帳', 'map': '地圖', 'accounting': '記帳', 'info': '資訊' };
-        
+        const tabNameMap = { 'traffic': '行程', 'split': '分帳', 'map': '地圖', 'accounting': '記帳', 'info': '購物', 'tools': '工具' };
+
         const currentDay = ref(1);
-        const days = ref([1, 2, 3, 4, 5]); 
+        const days = ref([1, 2, 3, 4, 5]);
         const dayDates = { 1: '12/19', 2: '12/20', 3: '12/21', 4: '12/22', 5: '12/23' };
 
         const showTrafficModal = ref(false);
@@ -681,38 +881,43 @@ const app = createApp({
         const editingTrafficId = ref(null);
         const toast = ref({ show: false, message: '', icon: '' });
         const confirmModal = ref({ show: false, title: '', message: '', targetId: null, targetType: '' });
-        const expenseActionModal = ref({ show: false, item: {} }); 
+        const expenseActionModal = ref({ show: false, item: {} });
         const fixedMembers = ['明學', '嘉旺', '郡哲', '聿玄'];
         const showImageModal = ref(false);
         const viewImageSrc = ref('');
-        const cityCoords = { 
-            'Hongdae': { lat: 37.5563, lon: 126.9236 }, 
-            'Myeongdong': { lat: 37.5636, lon: 126.9826 }, 
-            'Seongsu': { lat: 37.5445, lon: 127.0560 }, 
-            'Gangnam': { lat: 37.4979, lon: 127.0276 } 
+        const cityCoords = {
+            'Hongdae': { lat: 37.5563, lon: 126.9236 },
+            'Myeongdong': { lat: 37.5636, lon: 126.9826 },
+            'Seongsu': { lat: 37.5445, lon: 127.0560 },
+            'Gangnam': { lat: 37.4979, lon: 127.0276 }
         };
-        
-        const trafficList = ref([...defaultSeoulTraffic]);
+
+        const trafficList = ref(clone(defaultSeoulTraffic));
         const members = ref([...fixedMembers]);
         const expenses = ref([]);
-        const locations = ref([...defaultSeoulLocations]);
-        const exchangeRate = ref(0.0235); 
+        const locations = ref(clone(defaultSeoulLocations));
+        const exchangeRate = ref(0.0235);
+        const rateLocked = ref(false);
+        const editingRate = ref(false);
+        const rateInput = ref('');
         const shoppingList = ref([]);
         const showShoppingModal = ref(false);
         const isEditingShopping = ref(false);
         const editingShoppingId = ref(null);
         const shoppingModalData = ref({ name: '', description: '', image: '', owner: '', link: '', isBought: false });
         const currentShoppingMember = ref(null);
-        const currencyMode = ref('KRW'); 
+        const currencyMode = ref('KRW');
         const weatherCity = ref('Hongdae');
         const weatherData = ref({});
-        const editingExpenseId = ref(null); 
-        const selectedDateFilter = ref('ALL'); 
-        
-        const userBudgets = ref({}); 
-        const myBudgetTWD = ref(0); 
+        const editingExpenseId = ref(null);
+        let editingSnapshot = null;
+        const returnTabAfterEdit = ref('split');
+        const selectedDateFilter = ref('ALL');
+
+        const userBudgets = ref({});
+        const myBudgetTWD = ref(0);
         const showPersonalExpenseModal = ref(false);
-        const personalExpenseData = ref({ description: '', amount: '', category: 'shopping' });
+        const personalExpenseData = ref({ description: '', amount: '', category: 'shopping', taxRefund: '' });
         const accountingDateFilter = ref('ALL');
         const showSettleModal = ref(false);
         const settleData = ref({ from: '', to: '', amount: 0, currency: 'TWD', type: 'pay', targetName: '' });
@@ -732,29 +937,26 @@ const app = createApp({
             { id: 'other', name: '其他', icon: 'fa-solid fa-shapes', color: 'bg-stone' }
         ]);
 
-        const newExpense = ref({ description: '', inputAmount: '', payer: '', image: '', beneficiaries: [...fixedMembers], category: 'food' });
-        const trafficModalData = ref({ time: '09:00', endTime: '', type: 'train', destination: '', description: '', url: '', ticketUrl: '' }); 
+        const blankExpense = () => ({ description: '', inputAmount: '', payer: currentUser.value || '', image: '', beneficiaries: [...members.value], category: 'food', date: toInputDate(getKoreaDateStr()), isPrivate: false, taxRefund: '' });
+        const newExpense = ref(blankExpense());
+        const trafficModalData = ref({ time: '09:00', endTime: '', type: 'train', destination: '', description: '', url: '', ticketUrl: '' });
         const locationModalData = ref({ name: '', description: '', url: '' });
         const showLocationModal = ref(false);
         const isEditingLocation = ref(false);
         const editingLocationId = ref(null);
 
-        const TRIP_START_DATE = new Date('2026-12-19T00:00:00+09:00');
-
-        const getKoreaDateObj = () => { const date = new Date(); const kstString = date.toLocaleString('en-US', { timeZone: 'Asia/Seoul' }); return new Date(kstString); };
-        const getKoreaDateStr = () => getKoreaDateObj().toLocaleDateString('zh-TW');
-        const getKoreaTimeStr = () => getKoreaDateObj().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' });
-
-        const showToast = (msg, type = 'success') => { toast.value = { show: true, message: msg, icon: type === 'error' ? 'fa-solid fa-circle-exclamation' : (type === 'warning' ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-check-circle') }; setTimeout(() => { toast.value.show = false; }, 3000); };
+        let toastTimer = null;
+        const showToast = (msg, type = 'success') => {
+            clearTimeout(toastTimer);
+            toast.value = { show: true, message: msg, icon: type === 'error' ? 'fa-solid fa-circle-exclamation' : (type === 'warning' ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-check-circle') };
+            toastTimer = setTimeout(() => { toast.value.show = false; }, 3000);
+        };
         const openImageModal = (src) => { viewImageSrc.value = src; showImageModal.value = true; };
-        
-        const anyModalOpen = computed(() => showImageModal.value || confirmModal.value.show || expenseActionModal.value.show || showPersonalExpenseModal.value || showSettleModal.value || showHistoryModal.value || showTrafficModal.value || showLocationModal.value || showShoppingModal.value || showDevModal.value);
-        watch(anyModalOpen, (val) => { if (val) document.body.classList.add('modal-open'); else document.body.classList.remove('modal-open'); });
 
-        window.addEventListener('online', () => { isOnline.value = true; showToast('網路已恢復', 'success'); });
-        window.addEventListener('offline', () => { isOnline.value = false; showToast('網路已斷開，進入離線模式', 'warning'); });
+        window.addEventListener('online', () => { isOnline.value = true; showToast('網路已恢復', 'success'); fetchRealTimeExchangeRate(); fetchWeather(); });
+        window.addEventListener('offline', () => { isOnline.value = false; showToast('網路已斷開，變更會在恢復連線後同步', 'warning'); });
 
-        const reloadApp = () => { if(confirm('確定要重新載入頁面以取得最新版本嗎?')) { window.location.reload(true); } };
+        const reloadApp = () => { if (confirm('確定要重新載入頁面以取得最新版本嗎?')) window.location.reload(); };
 
         const checkVersion = () => {
             const storedVersion = localStorage.getItem('seuol_app_version');
@@ -762,408 +964,657 @@ const app = createApp({
                 console.log(`Updating App: ${storedVersion} -> ${APP_VERSION}`);
                 localStorage.setItem('seuol_app_version', APP_VERSION);
                 localStorage.setItem('seuol_traffic', JSON.stringify(defaultSeoulTraffic));
-                if(storedVersion) window.location.reload(true);
+                if (storedVersion) window.location.reload();
             }
         };
 
-        const fetchRealTimeExchangeRate = async () => { 
-            if(!isOnline.value) return; 
-            try { 
-                const res = await fetch('https://api.exchangerate-api.com/v4/latest/KRW'); 
-                const data = await res.json(); 
-                if(data && data.rates && data.rates.TWD) exchangeRate.value = parseFloat(data.rates.TWD.toFixed(5)); 
-            } catch(e) {} 
+        // ===== 雲端同步核心 =====
+        // 舊版每次變更都 set() 整個陣列：兩人同時新增時，後寫入者會蓋掉前者。
+        // 新版改用 runTransaction：在「伺服器最新資料」上套用這次的變更（新增/修改/刪除），不會互相覆蓋。
+        const LISTS = {
+            traffic:   { path: 'seuol/traffic',       target: trafficList,  storageKey: 'seuol_traffic',       fallback: defaultSeoulTraffic },
+            expenses:  { path: 'seuol/expenses',      target: expenses,     storageKey: 'seuol_expenses',      fallback: [] },
+            locations: { path: 'seuol/locations',     target: locations,    storageKey: 'seuol_locations',     fallback: defaultSeoulLocations },
+            shopping:  { path: 'seuol/shopping_list', target: shoppingList, storageKey: 'seuol_shopping_list', fallback: [] },
+            logs:      { path: 'seuol/systemLogs',    target: systemLogs,   storageKey: 'seuol_systemLogs',    fallback: [] },
         };
-        
-        const processImage = (file, callback) => { 
-            if (!file) return; 
-            isProcessingImg.value = true;
-            const reader = new FileReader(); 
-            reader.onload = (e) => { 
-                const img = new Image(); 
-                img.onload = () => { 
-                    const canvas = document.createElement('canvas'); 
-                    const MAX_WIDTH = 640; 
-                    let width = img.width; 
-                    let height = img.height; 
-                    if (width > MAX_WIDTH) { height *= MAX_WIDTH / width; width = MAX_WIDTH; } 
-                    canvas.width = width; canvas.height = height; 
-                    const ctx = canvas.getContext('2d'); 
-                    ctx.drawImage(img, 0, 0, width, height); 
-                    callback(canvas.toDataURL('image/jpeg', 0.55)); 
-                    isProcessingImg.value = false;
-                }; 
-                img.onerror = () => { isProcessingImg.value = false; showToast('圖片處理失敗', 'error'); };
-                img.src = e.target.result; 
-            }; 
-            reader.readAsDataURL(file); 
-        };
-        
 
-        const setUser = (name) => { currentUser.value = name; try { localStorage.setItem('seuol_user', name); } catch(e){} newExpense.value.payer = name; shoppingModalData.value.owner = name; if (userBudgets.value && userBudgets.value[name]) myBudgetTWD.value = userBudgets.value[name]; else myBudgetTWD.value = 0; currentShoppingMember.value = name; };
-        const confirmLogout = () => { if(confirm("切換使用者?")) { currentUser.value = null; localStorage.removeItem('seuol_user'); } };
-        const toggleGlobalLock = () => { if (db && isFirebaseReady.value) set(dbRef(db, 'seuol/global_settings/is_locked'), !isLocked.value).catch(e => { console.error('Firebase 鎖定狀態更新失敗:', e); showToast('雲端更新失敗，請稍後再試', 'error'); }); else showToast('雲端尚未完成同步，暫時無法更改鎖定狀態', 'warning'); };
-        const saveBudget = () => { if (currentUser.value) { if(!userBudgets.value) userBudgets.value = {}; userBudgets.value[currentUser.value] = myBudgetTWD.value; } };
+        // mutator 必須是純函式：收到目前陣列，回傳新陣列（衝突重試時會再執行一次）
+        const mutateList = (key, mutator) => {
+            const cfg = LISTS[key];
+            if (db && cloudEnabled.value) {
+                return runTransaction(dbRef(db, cfg.path), (current) => clone(mutator(normalizeList(clone(current), cfg.fallback))))
+                    .then(res => res.committed)
+                    .catch(e => { console.error(`Firebase 寫入失敗 (${cfg.path}):`, e); showToast('雲端同步失敗，請稍後再試', 'error'); return false; });
+            }
+            cfg.target.value = clone(mutator(clone(cfg.target.value)));
+            return Promise.resolve(true);
+        };
+
+        // 本機快取：雲端更新也一併寫入，離線開啟時才看得到最新資料（舊版只存自己改的）
+        const persistLocal = (storageKey, v) => {
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(v));
+            } catch (e) {
+                if (e.name === 'QuotaExceededError' || e.code === 22) {
+                    const cleanData = clone(v);
+                    let recovered = false;
+                    if (Array.isArray(cleanData)) cleanData.forEach(item => { if (item.image && String(item.image).startsWith('data:')) { item.image = ''; recovered = true; } });
+                    try { if (recovered) localStorage.setItem(storageKey, JSON.stringify(cleanData)); } catch (e2) { console.warn('LocalStorage full', e2); }
+                } else console.error('LocalStorage Error', e);
+            }
+        };
+        Object.values(LISTS).forEach(cfg => watch(cfg.target, (v) => persistLocal(cfg.storageKey, v), { deep: true }));
+        watch(userBudgets, (v) => persistLocal('seuol_userBudgets', v), { deep: true });
+        watch(exchangeRate, (v) => { try { localStorage.setItem('seuol_exchangeRate', v); } catch (e) {} });
+
+        // 舊資料的支出沒有 id（舊版用物件參照找資料，雲端一更新參照就失效 → 編輯/刪除無聲失敗）
+        let migratingIds = false;
+        const ensureExpenseIds = () => {
+            if (migratingIds || !expenses.value.some(e => !e.id)) return;
+            if (db && cloudEnabled.value) {
+                migratingIds = true;
+                mutateList('expenses', arr => arr.map(e => e.id ? e : { ...e, id: uid() })).finally(() => { migratingIds = false; });
+            } else {
+                expenses.value = expenses.value.map(e => e.id ? e : { ...e, id: uid() });
+            }
+        };
 
         const addLog = (action, details) => {
-            const user = currentUser.value || 'System';
-            const logEntry = {
-                id: Date.now(),
-                user: user,
-                action: action,
-                details: details,
-                date: getKoreaDateStr(),
-                time: getKoreaTimeStr()
-            };
-            systemLogs.value.unshift(logEntry);
-            if(systemLogs.value.length > 50) systemLogs.value.pop();
+            const entry = { id: uid(), user: currentUser.value || 'System', action, details, date: getKoreaDateStr(), time: getKoreaTimeStr() };
+            mutateList('logs', arr => [entry, ...arr].slice(0, 50));
         };
 
-        const loadLocalData = () => {
+        const fetchRealTimeExchangeRate = async () => {
+            if (!isOnline.value || rateLocked.value) return;
             try {
-                const savedTraffic = localStorage.getItem('seuol_traffic');
-                if(savedTraffic) {
-                    const parsed = JSON.parse(savedTraffic);
-                    trafficList.value = parsed.length > 0 ? parsed : [...defaultSeoulTraffic];
-                } else {
-                    trafficList.value = [...defaultSeoulTraffic];
+                const res = await fetch('https://api.exchangerate-api.com/v4/latest/KRW');
+                const data = await res.json();
+                const rate = data && data.rates && Number(data.rates.TWD);
+                if (rate > 0 && !rateLocked.value) {
+                    exchangeRate.value = Number(rate.toPrecision(6));
+                    if (db && cloudEnabled.value) set(dbRef(db, 'seuol/exchangeRate'), exchangeRate.value).catch(e => console.error('Firebase 匯率同步失敗:', e));
                 }
-                if(localStorage.getItem('seuol_expenses')) expenses.value = JSON.parse(localStorage.getItem('seuol_expenses'));
-                if(localStorage.getItem('seuol_locations')) {
-                    const parsedLoc = JSON.parse(localStorage.getItem('seuol_locations'));
-                    locations.value = parsedLoc.length > 0 ? parsedLoc : [...defaultSeoulLocations];
-                }
-                if(localStorage.getItem('seuol_shopping_list')) shoppingList.value = JSON.parse(localStorage.getItem('seuol_shopping_list'));
-                if(localStorage.getItem('seuol_exchangeRate')) exchangeRate.value = parseFloat(localStorage.getItem('seuol_exchangeRate'));
-                if(localStorage.getItem('seuol_userBudgets')) userBudgets.value = JSON.parse(localStorage.getItem('seuol_userBudgets'));
-            } catch(e) { console.error('Local Load Error', e); }
+            } catch (e) { console.warn('Exchange rate fetch failed', e); }
+        };
+        // 手動匯率：換錢所實際匯率與市場中間價會有落差，可鎖定實際換到的匯率
+        const startEditRate = () => { if (isLocked.value) return; rateInput.value = (exchangeRate.value * 1000).toFixed(2); editingRate.value = true; };
+        const saveManualRate = () => {
+            const per1000 = Number(rateInput.value);
+            editingRate.value = false;
+            if (!(per1000 > 0)) { showToast('匯率格式錯誤', 'error'); return; }
+            exchangeRate.value = Number((per1000 / 1000).toPrecision(6));
+            rateLocked.value = true;
+            if (db && cloudEnabled.value) {
+                set(dbRef(db, 'seuol/exchangeRate'), exchangeRate.value).catch(e => console.error(e));
+                set(dbRef(db, 'seuol/global_settings/rate_locked'), true).catch(e => { console.error(e); showToast('匯率鎖定未同步，請檢查資料庫規則', 'error'); });
+            }
+            addLog('匯率', `手動設定 KRW 1,000 = TWD ${per1000}`);
+            showToast('已鎖定手動匯率');
+        };
+        const unlockRate = () => {
+            editingRate.value = false;
+            rateLocked.value = false;
+            if (db && cloudEnabled.value) set(dbRef(db, 'seuol/global_settings/rate_locked'), false).catch(e => console.error(e));
+            fetchRealTimeExchangeRate();
+            showToast('已改回自動匯率');
         };
 
+        const processImage = (file, callback) => {
+            if (!file) return;
+            isProcessingImg.value = true;
+            const reader = new FileReader();
+            reader.onerror = () => { isProcessingImg.value = false; showToast('圖片讀取失敗', 'error'); };
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_WIDTH = 640;
+                    let width = img.width, height = img.height;
+                    if (width > MAX_WIDTH) { height *= MAX_WIDTH / width; width = MAX_WIDTH; }
+                    canvas.width = width; canvas.height = height;
+                    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                    callback(canvas.toDataURL('image/jpeg', 0.55));
+                    isProcessingImg.value = false;
+                };
+                img.onerror = () => { isProcessingImg.value = false; showToast('圖片處理失敗', 'error'); };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        const setUser = (name) => {
+            currentUser.value = name;
+            try { localStorage.setItem('seuol_user', name); } catch (e) {}
+            newExpense.value.payer = name; shoppingModalData.value.owner = name;
+            myBudgetTWD.value = Number(userBudgets.value && userBudgets.value[name]) || 0;
+            currentShoppingMember.value = name;
+        };
+        const confirmLogout = () => { if (confirm('切換使用者?')) { currentUser.value = null; localStorage.removeItem('seuol_user'); } };
+        const toggleGlobalLock = () => {
+            if (db && cloudEnabled.value) set(dbRef(db, 'seuol/global_settings/is_locked'), !isLocked.value).catch(e => { console.error('Firebase 鎖定狀態更新失敗:', e); showToast('雲端更新失敗，請稍後再試', 'error'); });
+            else isLocked.value = !isLocked.value;
+        };
+        // 預算改為只寫自己那一格，不再整包覆蓋其他人的預算
+        const saveBudget = () => {
+            if (!currentUser.value) return;
+            const v = Math.max(0, Number(myBudgetTWD.value) || 0);
+            myBudgetTWD.value = v;
+            userBudgets.value = { ...userBudgets.value, [currentUser.value]: v };
+            if (db && cloudEnabled.value) set(dbRef(db, `seuol/budgets/${currentUser.value}`), v).catch(e => { console.error(e); showToast('預算同步失敗', 'error'); });
+        };
+
+        const receivedInitialSnapshots = new Set();
+        const loadLocalData = (skipKeys = new Set()) => {
+            const read = (k) => { const raw = localStorage.getItem(k); return raw ? JSON.parse(raw) : null; };
+            try {
+                Object.entries(LISTS).forEach(([key, cfg]) => {
+                    if (skipKeys.has(key)) return;
+                    const local = read(cfg.storageKey);
+                    if (local) { const list = normalizeList(local, cfg.fallback); cfg.target.value = list.length ? list : clone(cfg.fallback); }
+                });
+                if (!skipKeys.has('exchangeRate')) { const r = Number(localStorage.getItem('seuol_exchangeRate')); if (r > 0) exchangeRate.value = r; }
+                if (!skipKeys.has('budgets')) { const b = read('seuol_userBudgets'); if (b) { userBudgets.value = b; if (currentUser.value) myBudgetTWD.value = Number(b[currentUser.value]) || 0; } }
+                ensureExpenseIds();
+            } catch (e) { console.error('Local Load Error', e); }
+        };
+
+        let clockTimer = null;
         onMounted(async () => {
             checkVersion();
+            clockTimer = setInterval(() => { now.value = Date.now(); }, 30000);
+            // 旅途中自動跳到今天
+            if (tripDayToday.value >= 1 && tripDayToday.value <= days.value.length) currentDay.value = tripDayToday.value;
 
             const savedUser = localStorage.getItem('seuol_user');
-            if(savedUser && members.value.includes(savedUser)) setUser(savedUser);
-            setTimeout(() => { if(isLoading.value) loadingTooLong.value = true; }, 3000);
-            // 逾時只切換為離線顯示，不開啟雲端寫入；避免初始快照未到齊時以本機舊資料覆蓋雲端。
+            if (savedUser && members.value.includes(savedUser)) setUser(savedUser);
+            fetchWeather();
+            setTimeout(() => { if (isLoading.value) loadingTooLong.value = true; }, 3000);
+            // 逾時只補「還沒收到雲端快照」的部分，避免用本機舊資料蓋掉已到的雲端資料
             setTimeout(() => {
                 if (isLoading.value) {
-                    loadLocalData();
+                    loadLocalData(receivedInitialSnapshots);
                     isLoading.value = false;
-                    showToast('雲端載入逾時，暫時使用本機資料（尚未同步）', 'warning');
+                    showToast('雲端載入較慢，先顯示本機資料', 'warning');
                 }
             }, 6000);
 
-            if (db) {
-                const authenticated = await authReady;
-                if (!authenticated) {
-                    loadLocalData();
-                    isLoading.value = false;
-                    showToast('Firebase 匿名登入未完成，暫時使用本機資料', 'warning');
-                } else {
-                    const requiredInitialSnapshots = 8;
-                    const receivedInitialSnapshots = new Set();
-                    let initialLoadFailed = false;
-                    const checkLoad = (key) => {
-                        receivedInitialSnapshots.add(key);
-                        if (!initialLoadFailed && receivedInitialSnapshots.size === requiredInitialSnapshots) {
-                            isFirebaseReady.value = true;
-                            isLoading.value = false;
-                        }
-                    };
-                    const onLoadError = (path, error) => {
-                        initialLoadFailed = true;
-                        console.error(`Firebase 讀取失敗 (${path}):`, error);
-                        if (isLoading.value) {
-                            loadLocalData();
-                            isLoading.value = false;
-                        }
-                        showToast('Firebase 讀取失敗，請檢查資料庫規則或網路', 'error');
-                    };
-                    const handleRemoteUpdate = (refValue, targetRef, fallbackData = []) => {
-                        const val = (Array.isArray(refValue) && refValue.length > 0) ? refValue : fallbackData;
-                        if (JSON.stringify(targetRef.value) !== JSON.stringify(val)) {
-                            isRemoteUpdate.value = true;
-                            targetRef.value = val;
-                            nextTick(() => { isRemoteUpdate.value = false; });
-                        }
-                    };
+            if (!db) { loadLocalData(); isLoading.value = false; fetchRealTimeExchangeRate(); return; }
 
-                    onValue(dbRef(db, 'seuol/traffic'), (s) => { handleRemoteUpdate(s.val(), trafficList, defaultSeoulTraffic); checkLoad('traffic'); }, (e) => onLoadError('seuol/traffic', e));
-                    onValue(dbRef(db, 'seuol/expenses'), (s) => { handleRemoteUpdate(s.val(), expenses, []); checkLoad('expenses'); }, (e) => onLoadError('seuol/expenses', e));
-                    onValue(dbRef(db, 'seuol/locations'), (s) => { handleRemoteUpdate(s.val(), locations, defaultSeoulLocations); checkLoad('locations'); }, (e) => onLoadError('seuol/locations', e));
-                    onValue(dbRef(db, 'seuol/shopping_list'), (s) => { handleRemoteUpdate(s.val(), shoppingList, []); checkLoad('shopping_list'); }, (e) => onLoadError('seuol/shopping_list', e));
-                    onValue(dbRef(db, 'seuol/budgets'), (s) => { const val = s.val() || {}; userBudgets.value = val; if (currentUser.value && val[currentUser.value] !== undefined) myBudgetTWD.value = val[currentUser.value]; checkLoad('budgets'); }, (e) => onLoadError('seuol/budgets', e));
-                    onValue(dbRef(db, 'seuol/systemLogs'), (s) => { handleRemoteUpdate(s.val(), systemLogs, []); checkLoad('systemLogs'); }, (e) => onLoadError('seuol/systemLogs', e));
-                    onValue(dbRef(db, 'seuol/exchangeRate'), (s) => { const val = Number(s.val()); if (Number.isFinite(val) && val > 0) exchangeRate.value = val; checkLoad('exchangeRate'); }, (e) => onLoadError('seuol/exchangeRate', e));
-                    onValue(dbRef(db, 'seuol/global_settings/is_locked'), (s) => { isLocked.value = !!s.val(); checkLoad('global_lock'); }, (e) => onLoadError('seuol/global_settings/is_locked', e));
-                }
-            } else {
+            const authenticated = await authReady;
+            if (!authenticated) {
                 loadLocalData();
                 isLoading.value = false;
+                showToast('Firebase 登入失敗：目前變更只存在本機', 'warning');
+                fetchRealTimeExchangeRate();
+                return;
             }
-            fetchRealTimeExchangeRate(); fetchWeather();
-        });
 
-        const createWatcher = (source, storageKey, dbPath) => {
-            watch(source, (v) => {
-                if (isRemoteUpdate.value) return;
-
-                if (db && isFirebaseReady.value) set(dbRef(db, dbPath), v).catch(e => { console.error(`Firebase 寫入失敗 (${dbPath}):`, e); showToast('雲端同步失敗，資料暫存在本機', 'error'); });
-
-                try {
-                    localStorage.setItem(storageKey, JSON.stringify(v));
-                } catch (e) {
-                    if (e.name === 'QuotaExceededError' || e.code === 22) {
-                        const cleanData = JSON.parse(JSON.stringify(v));
-                        let recovered = false;
-                        if(Array.isArray(cleanData)) {
-                             cleanData.forEach(item => {
-                                 if(item.image && item.image.startsWith('data:')) {
-                                     item.image = '';
-                                     recovered = true;
-                                 }
-                             });
-                        }
-                        if(recovered) {
-                            try {
-                                localStorage.setItem(storageKey, JSON.stringify(cleanData));
-                                showToast('空間不足，已移除圖片以保存文字', 'warning');
-                            } catch(e2) { showToast('儲存失敗：手機空間已滿', 'error'); }
-                        } else {
-                            showToast('儲存失敗：手機空間已滿', 'error');
-                        }
-                    } else {
-                        console.error('LocalStorage Error', e);
-                    }
+            const requiredInitialSnapshots = 9;
+            let initialLoadFailed = false;
+            const checkLoad = (key) => {
+                receivedInitialSnapshots.add(key);
+                if (!initialLoadFailed && !isFirebaseReady.value && receivedInitialSnapshots.size === requiredInitialSnapshots) {
+                    isFirebaseReady.value = true;
+                    isLoading.value = false;
+                    fetchRealTimeExchangeRate(); // 等匯率鎖定狀態讀到後才抓，避免蓋掉手動匯率
                 }
-            }, { deep: true });
-        };
+            };
+            const onLoadError = (path, error) => {
+                initialLoadFailed = true;
+                console.error(`Firebase 讀取失敗 (${path}):`, error);
+                if (isLoading.value) { loadLocalData(); isLoading.value = false; }
+                showToast('Firebase 讀取失敗，請檢查資料庫規則或網路', 'error');
+            };
 
-        createWatcher(trafficList, 'seuol_traffic', 'seuol/traffic');
-        createWatcher(expenses, 'seuol_expenses', 'seuol/expenses');
-        createWatcher(locations, 'seuol_locations', 'seuol/locations');
-        createWatcher(shoppingList, 'seuol_shopping_list', 'seuol/shopping_list');
-        createWatcher(userBudgets, 'seuol_userBudgets', 'seuol/budgets');
-        createWatcher(systemLogs, 'seuol_systemLogs', 'seuol/systemLogs');
+            cloudEnabled.value = true;
+            Object.entries(LISTS).forEach(([key, cfg]) => {
+                onValue(dbRef(db, cfg.path), (s) => {
+                    const next = normalizeList(s.val(), cfg.fallback);
+                    if (JSON.stringify(cfg.target.value) !== JSON.stringify(next)) cfg.target.value = next;
+                    if (key === 'expenses') ensureExpenseIds();
+                    checkLoad(key);
+                }, (e) => onLoadError(cfg.path, e));
+            });
+            onValue(dbRef(db, 'seuol/budgets'), (s) => { const val = s.val() || {}; userBudgets.value = val; if (currentUser.value && val[currentUser.value] !== undefined) myBudgetTWD.value = Number(val[currentUser.value]) || 0; checkLoad('budgets'); }, (e) => onLoadError('seuol/budgets', e));
+            onValue(dbRef(db, 'seuol/exchangeRate'), (s) => { const val = Number(s.val()); if (Number.isFinite(val) && val > 0) exchangeRate.value = val; checkLoad('exchangeRate'); }, (e) => onLoadError('seuol/exchangeRate', e));
+            onValue(dbRef(db, 'seuol/global_settings/is_locked'), (s) => { isLocked.value = !!s.val(); checkLoad('global_lock'); }, (e) => onLoadError('seuol/global_settings/is_locked', e));
+            onValue(dbRef(db, 'seuol/global_settings/rate_locked'), (s) => { rateLocked.value = !!s.val(); checkLoad('rate_locked'); }, (e) => { console.warn('rate_locked 讀取失敗（可能是規則未開放）', e); rateLocked.value = false; checkLoad('rate_locked'); });
+        });
+        onUnmounted(() => clearInterval(clockTimer));
 
-        watch(exchangeRate, (v) => { 
-            try { localStorage.setItem('seuol_exchangeRate', v); } catch(e){} 
-            if (db && isFirebaseReady.value) set(dbRef(db, 'seuol/exchangeRate'), v).catch(e => console.error('Firebase 匯率同步失敗:', e)); 
+        // ===== 行程：時間相關（舊版 computed 沒有響應式時間來源，紅線永遠停在第一次計算的位置）=====
+        const tripDayToday = computed(() => { const p = kstParts(new Date(now.value)); return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day) - TRIP_START_UTC) / 86400000) + 1; });
+        const isToday = computed(() => tripDayToday.value === currentDay.value);
+        const nowMinutes = computed(() => { const p = kstParts(new Date(now.value)); return +p.hour * 60 + +p.minute; });
+        const filteredTraffic = computed(() => trafficList.value.filter(item => Number(item.day) === currentDay.value).sort((a, b) => String(a.time).localeCompare(String(b.time))));
+        const currentItemIndex = computed(() => {
+            if (!isToday.value) return -1;
+            let idx = -1;
+            filteredTraffic.value.forEach((it, i) => { if (toMin(it.time) <= nowMinutes.value) idx = i; });
+            return idx;
         });
 
-        const filteredTraffic = computed(() => trafficList.value.filter(item => item.day === currentDay.value).sort((a, b) => a.time.localeCompare(b.time)));
+        // ===== 分帳計算 =====
         const publicExpenses = computed(() => expenses.value.filter(e => !e.isPrivate));
-        const totalExpense = computed(() => publicExpenses.value.filter(e => e.type !== 'repayment').reduce((sum, item) => sum + item.amount, 0));
+        const totalExpense = computed(() => publicExpenses.value.filter(e => e.type !== 'repayment').reduce((sum, item) => sum + (Number(item.amount) || 0), 0));
         const calculatedTWD = computed(() => !newExpense.value.inputAmount ? 0 : (currencyMode.value === 'KRW' ? Math.round(newExpense.value.inputAmount * exchangeRate.value) : Math.round(newExpense.value.inputAmount)));
-        const isToday = computed(() => { const now = new Date(); const diffTime = now.getTime() - TRIP_START_DATE.getTime(); if(diffTime < 0) return false; return (Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1) === currentDay.value; }); 
-        const currentTimePercent = computed(() => { const koreaDate = getKoreaDateObj(); const pct = ((koreaDate.getHours() * 60 + koreaDate.getMinutes()) - (6 * 60)) / (18 * 60) * 100; return Math.max(0, Math.min(100, pct)); });
 
         const debts = computed(() => {
             if (members.value.length === 0) return [];
-            let debtMatrix = {}; members.value.forEach(m => { debtMatrix[m] = {}; members.value.forEach(m2 => debtMatrix[m][m2] = 0); });
+            const debtMatrix = {}; members.value.forEach(m => { debtMatrix[m] = {}; members.value.forEach(m2 => debtMatrix[m][m2] = 0); });
             publicExpenses.value.forEach(e => {
-                if (e.type === 'repayment') { const to = e.beneficiaries && e.beneficiaries[0]; if (to && debtMatrix[to] && debtMatrix[to][e.payer] !== undefined) debtMatrix[to][e.payer] += e.amount; return; }
-                let targets = (e.beneficiaries && e.beneficiaries.length > 0) ? e.beneficiaries : members.value;
-                let split = e.amount / targets.length;
+                const amt = Number(e.amount) || 0;
+                if (e.type === 'repayment') { const to = e.beneficiaries && e.beneficiaries[0]; if (to && debtMatrix[to] && debtMatrix[to][e.payer] !== undefined) debtMatrix[to][e.payer] += amt; return; }
+                const targets = (e.beneficiaries && e.beneficiaries.length > 0) ? e.beneficiaries : members.value;
+                const split = amt / targets.length;
                 targets.forEach(t => { if (t !== e.payer && debtMatrix[t] && debtMatrix[t][e.payer] !== undefined) debtMatrix[t][e.payer] += split; });
             });
-            let result = [];
+            const result = [];
             for (let i = 0; i < members.value.length; i++) {
                 for (let j = i + 1; j < members.value.length; j++) {
-                    let m1 = members.value[i], m2 = members.value[j];
-                    let net = debtMatrix[m1][m2] - debtMatrix[m2][m1];
+                    const m1 = members.value[i], m2 = members.value[j];
+                    const net = debtMatrix[m1][m2] - debtMatrix[m2][m1];
                     if (net > 1) result.push({ from: m1, to: m2, amount: net }); else if (net < -1) result.push({ from: m2, to: m1, amount: -net });
                 }
             }
-            return result.sort((a,b) => b.amount - a.amount);
+            return result.sort((a, b) => b.amount - a.amount);
         });
 
-        const getMyShare = (exp, user) => { const ben = (exp.beneficiaries && exp.beneficiaries.length > 0) ? exp.beneficiaries : members.value; return ben.includes(user) ? exp.amount / ben.length : 0; };
-        const myCategoryAnalysis = computed(() => { const total = myTotalSpentTWD.value; if (total === 0) return []; const catTotals = {}; categories.value.forEach(c => catTotals[c.id] = 0); myExpenses.value.forEach(e => { const share = getMyShare(e, currentUser.value); const cat = e.category || 'other'; if (catTotals[cat] !== undefined) catTotals[cat] += share; else { if(!catTotals['other']) catTotals['other'] = 0; catTotals['other'] += share; } }); return categories.value.map(c => ({ id: c.id, name: c.name, color: c.color, percent: (catTotals[c.id] / total) * 100 })).filter(c => c.percent > 0).sort((a,b) => b.percent - a.percent); });
-        const uniqueDates = computed(() => Array.from(new Set(expenses.value.map(e => e.date))).sort((a, b) => new Date(b) - new Date(a)));
-        const filteredHistory = computed(() => (selectedDateFilter.value === 'ALL' ? publicExpenses.value : publicExpenses.value.filter(e => e.date === selectedDateFilter.value)).slice().reverse());
-        const myExpenses = computed(() => !currentUser.value ? [] : expenses.value.filter(e => e.type !== 'repayment' && (e.isPrivate ? e.payer === currentUser.value : (e.beneficiaries || members.value).includes(currentUser.value))).slice().reverse());
-        const filteredMyExpenses = computed(() => (accountingDateFilter.value === 'ALL' ? myExpenses.value : myExpenses.value.filter(e => e.date === accountingDateFilter.value)));
+        const getMyShare = (exp, user) => { const ben = (exp.beneficiaries && exp.beneficiaries.length > 0) ? exp.beneficiaries : members.value; return ben.includes(user) ? (Number(exp.amount) || 0) / ben.length : 0; };
+        // 依日期新到舊排序，同日則後輸入的在前
+        const sortByDateDesc = (list) => list.map((e, i) => ({ e, i })).sort((a, b) => (dateKey(b.e.date) - dateKey(a.e.date)) || (b.i - a.i)).map(x => x.e);
+        const uniqueDatesOf = (list) => Array.from(new Set(list.map(e => normDate(e.date)))).sort((a, b) => dateKey(b) - dateKey(a));
+        const splitDates = computed(() => uniqueDatesOf(publicExpenses.value));
+        const filteredHistory = computed(() => sortByDateDesc(selectedDateFilter.value === 'ALL' ? publicExpenses.value : publicExpenses.value.filter(e => normDate(e.date) === selectedDateFilter.value)));
+        const myExpenses = computed(() => !currentUser.value ? [] : sortByDateDesc(expenses.value.filter(e => e.type !== 'repayment' && (e.isPrivate ? e.payer === currentUser.value : (e.beneficiaries || members.value).includes(currentUser.value)))));
+        const myDates = computed(() => uniqueDatesOf(myExpenses.value));
+        const filteredMyExpenses = computed(() => (accountingDateFilter.value === 'ALL' ? myExpenses.value : myExpenses.value.filter(e => normDate(e.date) === accountingDateFilter.value)));
         const myTotalSpentTWD = computed(() => myExpenses.value.reduce((sum, e) => sum + getMyShare(e, currentUser.value), 0));
-        const myRemaining = computed(() => myBudgetTWD.value - myTotalSpentTWD.value);
+        const myRemaining = computed(() => (Number(myBudgetTWD.value) || 0) - myTotalSpentTWD.value);
         const progressBarColor = computed(() => { const pct = (myRemaining.value / (myBudgetTWD.value || 1)) * 100; return pct >= 75 ? 'bg-camel-300' : pct >= 50 ? 'bg-indigo-300' : pct >= 25 ? 'bg-amber-400' : 'bg-red-400'; });
         const myDebts = computed(() => !currentUser.value ? [] : debts.value.filter(d => d.from === currentUser.value || d.to === currentUser.value));
+        const myCategoryAnalysis = computed(() => {
+            const total = myTotalSpentTWD.value; if (total === 0) return [];
+            const catTotals = {}; categories.value.forEach(c => catTotals[c.id] = 0);
+            myExpenses.value.forEach(e => { const share = getMyShare(e, currentUser.value); const cat = catTotals[e.category] !== undefined ? e.category : 'other'; catTotals[cat] += share; });
+            return categories.value.map(c => ({ id: c.id, name: c.name, color: c.color, percent: (catTotals[c.id] / total) * 100 })).filter(c => c.percent > 0).sort((a, b) => b.percent - a.percent);
+        });
 
-        const savePersonalExpense = async () => {
-            if (!personalExpenseData.value.amount || !personalExpenseData.value.description) { showToast('請輸入完整資訊', 'error'); return; }
-            isSubmitting.value = true;
-            try {
-                const amountTWD = Math.round(personalExpenseData.value.amount * exchangeRate.value); 
-                expenses.value.push({ description: personalExpenseData.value.description, originalAmount: personalExpenseData.value.amount, originalCurrency: 'KRW', amount: amountTWD, payer: currentUser.value, date: getKoreaDateStr(), beneficiaries: [currentUser.value], category: personalExpenseData.value.category, isPrivate: true, type: 'expense' });
-                addLog('記帳(私人)', `新增個人支出: ${personalExpenseData.value.description} $${amountTWD}`); 
-                showToast('已新增個人支出'); showPersonalExpenseModal.value = false; personalExpenseData.value = { description: '', amount: '', category: 'shopping' };
-            } catch(e) { console.error(e); } finally { isSubmitting.value = false; }
+        const savePersonalExpense = () => {
+            const amount = Number(personalExpenseData.value.amount);
+            if (!(amount > 0) || !personalExpenseData.value.description.trim()) { showToast('請輸入完整資訊', 'error'); return; }
+            const item = { id: uid(), description: personalExpenseData.value.description.trim(), originalAmount: amount, originalCurrency: 'KRW', amount: Math.round(amount * exchangeRate.value), payer: currentUser.value, date: getKoreaDateStr(), beneficiaries: [currentUser.value], category: personalExpenseData.value.category, isPrivate: true, type: 'expense', image: '', taxRefund: amount >= 15000 ? (personalExpenseData.value.taxRefund || '') : '' };
+            mutateList('expenses', arr => [...arr, item]);
+            addLog('記帳(私人)', '新增一筆個人支出'); // 不在共用紀錄中寫出私人品項與金額
+            showToast('已新增個人支出'); showPersonalExpenseModal.value = false; personalExpenseData.value = { description: '', amount: '', category: 'shopping', taxRefund: '' };
         };
 
         const calcKRWFromTWD = (amountTWD) => Math.round(amountTWD / exchangeRate.value);
         const filteredShoppingList = computed(() => !currentShoppingMember.value ? shoppingList.value : shoppingList.value.filter(item => item.owner === currentShoppingMember.value));
-        const sortedShoppingList = computed(() => [...filteredShoppingList.value].sort((a, b) => (a.isBought === b.isBought) ? 0 : a.isBought ? 1 : -1));
+        const sortedShoppingList = computed(() => [...filteredShoppingList.value].sort((a, b) => (!!a.isBought === !!b.isBought) ? 0 : a.isBought ? 1 : -1));
 
-        const askDelete = (type, id) => { confirmModal.value = { show: true, title: 'Delete Item?', message: 'Are you sure?', targetId: id, targetType: type }; };
+        const askDelete = (type, id, label = '') => { confirmModal.value = { show: true, title: '確定刪除?', message: label || '刪除後所有成員都會同步移除', targetId: id, targetType: type }; };
         const confirmAction = () => {
             const { targetType, targetId } = confirmModal.value;
-            let logMsg = '';
-            if (targetType === 'traffic') { trafficList.value = trafficList.value.filter(x => x.id !== targetId); logMsg = '刪除行程'; }
-            else if (targetType === 'location') { locations.value = locations.value.filter(l => l.id !== targetId); logMsg = '刪除地點'; }
-            else if (targetType === 'shopping') { shoppingList.value = shoppingList.value.filter(l => l.id !== targetId); logMsg = '刪除購物清單'; }
-            addLog('刪除', logMsg); 
-            confirmModal.value.show = false; showToast('Item deleted');
+            const map = { traffic: ['traffic', '刪除行程'], location: ['locations', '刪除地點'], shopping: ['shopping', '刪除購物清單'], expense: ['expenses', '刪除支出'] };
+            const [listKey, logMsg] = map[targetType] || [];
+            if (listKey) {
+                const target = LISTS[listKey].target.value.find(x => x.id === targetId);
+                mutateList(listKey, arr => arr.filter(x => x.id !== targetId));
+                const name = target ? (target.isPrivate ? '(私人)' : (target.description || target.destination || target.name || '')) : '';
+                addLog('刪除', `${logMsg}: ${name}`);
+            }
+            confirmModal.value.show = false; showToast('已刪除');
         };
 
-        const handleExpenseImage = (event) => processImage(event.target.files[0], (d) => newExpense.value.image = d);
-        const handleImageUpload = (event) => processImage(event.target.files[0], (d) => shoppingModalData.value.image = d);
+        const handleExpenseImage = (event) => { const f = event.target.files[0]; event.target.value = ''; processImage(f, (d) => newExpense.value.image = d); };
+        const handleImageUpload = (event) => { const f = event.target.files[0]; event.target.value = ''; processImage(f, (d) => shoppingModalData.value.image = d); };
 
-        const openTrafficModal = () => { isEditingTraffic.value = false; editingTrafficId.value = null; trafficModalData.value = { time: '09:00', endTime: '', type: 'train', destination: '', description: '', url: '', ticketUrl: '' }; showTrafficModal.value = true; };
-        const editTraffic = (item) => { isEditingTraffic.value = true; editingTrafficId.value = item.id; trafficModalData.value = { ...item }; showTrafficModal.value = true; };
-        const copyTraffic = (item) => { const newItem = { ...item, id: Date.now() }; trafficList.value.push(newItem); addLog('行程', `複製行程: ${item.destination}`); showToast('Item copied'); };
+        const openTrafficModal = () => { isEditingTraffic.value = false; editingTrafficId.value = null; trafficModalData.value = { time: '09:00', endTime: '', type: 'train', destination: '', description: '', url: '', ticketUrl: '', navQuery: '' }; showTrafficModal.value = true; };
+        const editTraffic = (item) => { isEditingTraffic.value = true; editingTrafficId.value = item.id; trafficModalData.value = { url: '', ticketUrl: '', endTime: '', description: '', navQuery: '', ...item }; showTrafficModal.value = true; };
+        const copyTraffic = (item) => { const newItem = { ...clone(item), id: uid() }; mutateList('traffic', arr => [...arr, newItem]); addLog('行程', `複製行程: ${item.destination}`); showToast('已複製'); };
         const saveTraffic = () => {
-            if (!trafficModalData.value.destination) { showToast('Please enter destination', 'error'); return; }
-            if (isEditingTraffic.value) { 
-                const idx = trafficList.value.findIndex(x => x.id === editingTrafficId.value); 
-                if (idx !== -1) trafficList.value[idx] = { ...trafficModalData.value, id: editingTrafficId.value, day: currentDay.value }; 
-                addLog('行程', `修改行程: ${trafficModalData.value.destination}`);
-            } else { 
-                trafficList.value.push({ id: Date.now(), day: currentDay.value, ...trafficModalData.value }); 
-                addLog('行程', `新增行程: ${trafficModalData.value.destination}`);
+            if (!trafficModalData.value.destination) { showToast('請輸入目的地', 'error'); return; }
+            if (isEditingTraffic.value) {
+                const id = editingTrafficId.value;
+                const data = { ...trafficModalData.value };
+                mutateList('traffic', arr => arr.map(x => x.id === id ? { ...x, ...data, id, day: x.day } : x));
+                addLog('行程', `修改行程: ${data.destination}`);
+            } else {
+                const item = { ...trafficModalData.value, id: uid(), day: currentDay.value };
+                mutateList('traffic', arr => [...arr, item]);
+                addLog('行程', `新增行程: ${item.destination}`);
             }
-            showTrafficModal.value = false; showToast('Saved');
+            showTrafficModal.value = false; showToast('已儲存');
         };
         const getTransportIcon = (t) => ({ 'plane': 'fa-solid fa-plane', 'train': 'fa-solid fa-train-subway', 'bus': 'fa-solid fa-bus', 'taxi': 'fa-solid fa-taxi', 'walk': 'fa-solid fa-person-walking' }[t] || 'fa-solid fa-diamond-turn-right');
 
-        const toggleBeneficiary = (m) => { const idx = newExpense.value.beneficiaries.indexOf(m); if(idx > -1) newExpense.value.beneficiaries.splice(idx, 1); else newExpense.value.beneficiaries.push(m); };
-        const toggleAllBeneficiaries = () => { if(newExpense.value.beneficiaries.length === members.value.length) newExpense.value.beneficiaries = []; else newExpense.value.beneficiaries = [...members.value]; };
-        const openExpenseAction = (item) => { if(isLocked.value) return; expenseActionModal.value = { show: true, item: item }; };
+        const toggleBeneficiary = (m) => { const idx = newExpense.value.beneficiaries.indexOf(m); if (idx > -1) newExpense.value.beneficiaries.splice(idx, 1); else newExpense.value.beneficiaries.push(m); };
+        const toggleAllBeneficiaries = () => { newExpense.value.beneficiaries = newExpense.value.beneficiaries.length === members.value.length ? [] : [...members.value]; };
+        const openExpenseAction = (item) => { if (isLocked.value) return; expenseActionModal.value = { show: true, item }; };
 
         const triggerEditExpense = () => {
-            const item = expenseActionModal.value.item; editingExpenseId.value = item; 
-            newExpense.value = { description: item.description, inputAmount: item.originalAmount || item.amount, payer: item.payer, image: item.image || '', beneficiaries: item.beneficiaries ? [...item.beneficiaries] : [...members.value], category: item.category || 'other', isPrivate: item.isPrivate || false };
-            currencyMode.value = item.originalCurrency || 'TWD'; if (currentTab.value === 'accounting') currentTab.value = 'split'; expenseActionModal.value.show = false; setTimeout(() => { document.getElementById('expense-form').scrollIntoView({ behavior: 'smooth' }); }, 100);
+            const item = expenseActionModal.value.item;
+            if (!item.id) { showToast('資料同步中，請稍後再試', 'warning'); return; }
+            editingExpenseId.value = item.id; editingSnapshot = clone(item);
+            returnTabAfterEdit.value = currentTab.value;
+            newExpense.value = { description: item.description, inputAmount: item.originalAmount ?? item.amount, payer: item.payer, image: item.image || '', beneficiaries: item.beneficiaries ? [...item.beneficiaries] : [...members.value], category: item.category || 'other', date: toInputDate(item.date), isPrivate: !!item.isPrivate, taxRefund: item.taxRefund || '' };
+            currencyMode.value = item.originalCurrency || 'TWD';
+            currentTab.value = 'split'; expenseActionModal.value.show = false;
+            setTimeout(() => { const el = document.getElementById('expense-form'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 100);
         };
-        const cancelEditExpense = () => { editingExpenseId.value = null; newExpense.value = { description: '', inputAmount: '', payer: currentUser.value || members.value[0], image: '', beneficiaries: [...members.value], category: 'food' }; };
+        const cancelEditExpense = () => { editingExpenseId.value = null; editingSnapshot = null; newExpense.value = blankExpense(); currencyMode.value = 'KRW'; };
         const triggerDeleteExpense = () => {
-             const target = expenseActionModal.value.item; const idx = expenses.value.findIndex(e => e === target); 
-             if(idx !== -1 && confirm("確定刪除此筆支出?")) { 
-                 expenses.value.splice(idx, 1); 
-                 addLog('記帳', `刪除支出: ${target.description}`); 
-                 expenseActionModal.value.show = false; showToast('Deleted'); 
-             }
+            const target = expenseActionModal.value.item;
+            expenseActionModal.value.show = false;
+            if (!target.id) { showToast('資料同步中，請稍後再試', 'warning'); return; }
+            askDelete('expense', target.id, `「${target.description}」NT$ ${Math.round(target.amount).toLocaleString()}`);
         };
 
-        const addExpense = async () => {
-            if (!newExpense.value.description || !newExpense.value.inputAmount || !newExpense.value.payer) { showToast('Missing info', 'error'); return; }
-            if (newExpense.value.inputAmount <= 0) { showToast('金額錯誤', 'error'); return; }
-            if (newExpense.value.beneficiaries.length === 0) { showToast('請選擇分攤對象', 'error'); return; }
-            isSubmitting.value = true; 
-            try {
-                const imageUrl = newExpense.value.image;
-                const expenseData = { description: newExpense.value.description, originalAmount: newExpense.value.inputAmount, originalCurrency: currencyMode.value, amount: calculatedTWD.value, payer: newExpense.value.payer, date: editingExpenseId.value ? (editingExpenseId.value.date) : getKoreaDateStr(), image: imageUrl || '', beneficiaries: [...newExpense.value.beneficiaries], category: newExpense.value.category || 'other', isPrivate: newExpense.value.isPrivate || false, type: (editingExpenseId.value && editingExpenseId.value.type) ? editingExpenseId.value.type : 'expense' };
-                if(editingExpenseId.value) { 
-                    const idx = expenses.value.findIndex(e => e === editingExpenseId.value); 
-                    if(idx !== -1) expenses.value[idx] = expenseData; 
-                    addLog('記帳', `修改支出: ${expenseData.description} $${expenseData.amount}`);
-                    currentTab.value = 'accounting'; editingExpenseId.value = null; showToast('Expense Updated');
-                } else { 
-                    expenses.value.push(expenseData); 
-                    addLog('分帳', `成員 ${currentUser.value || '某人'} 於 分帳 功能 新增 ${expenseData.description} 消費金額 ${newExpense.value.inputAmount} (${getKoreaDateStr()} ${getKoreaTimeStr()})`);
-                    showToast('Expense Added'); 
-                }
-                newExpense.value = { description: '', inputAmount: '', payer: currentUser.value || newExpense.value.payer, image: '', beneficiaries: [...members.value], category: 'food' }; 
-            } catch(e) { console.error(e); showToast('Error', 'error'); } finally { isSubmitting.value = false; }
+        const addExpense = () => {
+            const ne = newExpense.value;
+            const inputAmount = Number(ne.inputAmount);
+            if (!ne.description.trim() || !ne.inputAmount || !ne.payer) { showToast('請填寫項目、金額與付款人', 'error'); return; }
+            if (!(inputAmount > 0)) { showToast('金額錯誤', 'error'); return; }
+            if (ne.beneficiaries.length === 0) { showToast('請選擇分攤對象', 'error'); return; }
+            if (isSubmitting.value) return;
+            isSubmitting.value = true; setTimeout(() => { isSubmitting.value = false; }, 500); // 防連點重複新增
+
+            let amountTWD = calculatedTWD.value;
+            // 編輯時若金額與幣別沒改，保留原本換算的台幣，避免匯率變動讓舊帳目「自己變了」
+            if (editingSnapshot && editingSnapshot.originalCurrency === currencyMode.value && Number(editingSnapshot.originalAmount) === inputAmount) amountTWD = editingSnapshot.amount;
+            const data = { description: ne.description.trim(), originalAmount: inputAmount, originalCurrency: currencyMode.value, amount: amountTWD, payer: ne.payer, date: fromInputDate(ne.date) || getKoreaDateStr(), image: ne.image || '', beneficiaries: [...ne.beneficiaries], category: ne.category || 'other', isPrivate: !!ne.isPrivate, taxRefund: formKRW.value >= TAX_MIN_KRW ? (ne.taxRefund || '') : '' };
+
+            if (editingExpenseId.value) {
+                const id = editingExpenseId.value;
+                if (!expenses.value.some(e => e.id === id)) { showToast('這筆支出已被其他成員刪除', 'warning'); cancelEditExpense(); return; }
+                mutateList('expenses', arr => arr.map(e => e.id === id ? { ...e, ...data, type: e.type || 'expense' } : e));
+                addLog('記帳', data.isPrivate ? '修改一筆私人支出' : `修改支出: ${data.description} NT$${data.amount}`);
+                showToast('已更新支出');
+                currentTab.value = returnTabAfterEdit.value;
+            } else {
+                const item = { id: uid(), type: 'expense', ...data };
+                mutateList('expenses', arr => [...arr, item]);
+                addLog('分帳', `新增 ${data.description} ${currencyMode.value === 'KRW' ? '₩' : 'NT$'}${inputAmount.toLocaleString()} (付款: ${data.payer})`);
+                showToast('已新增支出');
+            }
+            editingExpenseId.value = null; editingSnapshot = null;
+            newExpense.value = blankExpense(); currencyMode.value = 'KRW';
         };
 
-        const openSettleModal = (debt) => { const isPaying = debt.from === currentUser.value; settleData.value = { from: debt.from, to: debt.to, amount: debt.amount, currency: 'TWD', type: isPaying ? 'pay' : 'receive', targetName: isPaying ? debt.to : debt.from }; showSettleModal.value = true; };
+        const openSettleModal = (debt) => { const isPaying = debt.from === currentUser.value; settleData.value = { from: debt.from, to: debt.to, amount: Math.round(debt.amount), currency: 'TWD', type: isPaying ? 'pay' : 'receive', targetName: isPaying ? debt.to : debt.from }; showSettleModal.value = true; };
         const confirmSettle = () => {
-            if(!settleData.value.amount || settleData.value.amount <= 0) return;
-            let finalAmount = settleData.value.amount; if(settleData.value.currency === 'KRW') finalAmount = Math.round(settleData.value.amount * exchangeRate.value);
-            expenses.value.push({ description: `還款 (${settleData.value.from} -> ${settleData.value.to})`, amount: finalAmount, originalAmount: settleData.value.amount, originalCurrency: settleData.value.currency, payer: settleData.value.from, date: getKoreaDateStr(), type: 'repayment', category: 'other', beneficiaries: [settleData.value.to], isPrivate: false });
-            addLog('結算', `還款: ${settleData.value.from} -> ${settleData.value.to} $${finalAmount}`);
+            const sd = settleData.value;
+            if (!(sd.amount > 0)) return;
+            const finalAmount = sd.currency === 'KRW' ? Math.round(sd.amount * exchangeRate.value) : Math.round(sd.amount);
+            const item = { id: uid(), description: `還款 (${sd.from} -> ${sd.to})`, amount: finalAmount, originalAmount: sd.amount, originalCurrency: sd.currency, payer: sd.from, date: getKoreaDateStr(), type: 'repayment', category: 'other', beneficiaries: [sd.to], isPrivate: false, image: '' };
+            mutateList('expenses', arr => [...arr, item]);
+            addLog('結算', `還款: ${sd.from} -> ${sd.to} NT$${finalAmount}`);
             showSettleModal.value = false; showToast('還款已記錄');
         };
 
         const openHistoryModal = (debt) => {
-            const isPaying = debt.from === currentUser.value; historyTargetName.value = isPaying ? debt.to : debt.from; const target = historyTargetName.value; const me = currentUser.value;
-            historyList.value = expenses.value.filter(e => { if(e.type !== 'repayment') return false; const isMePayer = e.payer === me, isMeBen = e.beneficiaries && e.beneficiaries.includes(me), isTargetPayer = e.payer === target, isTargetBen = e.beneficiaries && e.beneficiaries.includes(target); return (isMePayer && isTargetBen) || (isTargetPayer && isMeBen); }).sort((a,b) => new Date(b.date) - new Date(a.date)); historyList.value.reverse(); showHistoryModal.value = true;
+            const isPaying = debt.from === currentUser.value; historyTargetName.value = isPaying ? debt.to : debt.from;
+            const target = historyTargetName.value, me = currentUser.value;
+            historyList.value = sortByDateDesc(expenses.value.filter(e => {
+                if (e.type !== 'repayment') return false;
+                const ben = e.beneficiaries || [];
+                return (e.payer === me && ben.includes(target)) || (e.payer === target && ben.includes(me));
+            }));
+            showHistoryModal.value = true;
         };
-        
+
         const isAllBeneficiaries = (exp) => (!exp.beneficiaries || exp.beneficiaries.length === 0) || exp.beneficiaries.length === members.value.length;
         const getCategoryIcon = (catId) => { const c = categories.value.find(c => c.id === catId); return c ? c.icon : 'fa-solid fa-circle-question'; };
         const calcKRW = (exp) => exp.originalCurrency === 'KRW' ? Math.round(exp.originalAmount).toLocaleString() : Math.round(exp.amount / exchangeRate.value).toLocaleString();
 
         const openLocationModal = () => { isEditingLocation.value = false; locationModalData.value = { name: '', description: '', url: '' }; showLocationModal.value = true; };
-        const editLocation = (loc) => { isEditingLocation.value = true; editingLocationId.value = loc.id; locationModalData.value = { ...loc }; showLocationModal.value = true; };
-        const saveLocation = () => { 
-            if(!locationModalData.value.name) { showToast('Name required', 'error'); return; } 
-            if(isEditingLocation.value) { 
-                const idx = locations.value.findIndex(l => l.id === editingLocationId.value); 
-                if(idx !== -1) locations.value[idx] = { ...locationModalData.value, id: editingLocationId.value }; 
-                addLog('地圖', `修改地點: ${locationModalData.value.name}`);
-            } else { 
-                locations.value.push({ id: Date.now(), ...locationModalData.value }); 
-                addLog('地圖', `新增地點: ${locationModalData.value.name}`);
-            } 
-            showLocationModal.value = false; showToast('Saved'); 
+        const editLocation = (loc) => { isEditingLocation.value = true; editingLocationId.value = loc.id; locationModalData.value = { description: '', url: '', ...loc }; showLocationModal.value = true; };
+        const saveLocation = () => {
+            if (!locationModalData.value.name) { showToast('請輸入名稱', 'error'); return; }
+            const data = { ...locationModalData.value };
+            if (isEditingLocation.value) {
+                const id = editingLocationId.value;
+                mutateList('locations', arr => arr.map(l => l.id === id ? { ...l, ...data, id } : l));
+                addLog('地圖', `修改地點: ${data.name}`);
+            } else {
+                const item = { ...data, id: uid() };
+                mutateList('locations', arr => [...arr, item]);
+                addLog('地圖', `新增地點: ${data.name}`);
+            }
+            showLocationModal.value = false; showToast('已儲存');
         };
 
         const toggleShoppingMember = (m) => currentShoppingMember.value = currentShoppingMember.value === m ? null : m;
         const openShoppingModal = () => { isEditingShopping.value = false; shoppingModalData.value = { name: '', description: '', image: '', owner: currentShoppingMember.value || currentUser.value || members.value[0], link: '', isBought: false }; showShoppingModal.value = true; };
-        const editShopping = (item) => { isEditingShopping.value = true; editingShoppingId.value = item.id; shoppingModalData.value = { ...item }; showShoppingModal.value = true; };
-        const toggleBought = (item) => { 
-            const idx = shoppingList.value.findIndex(l => l.id === item.id); 
-            if(idx !== -1) { 
-                shoppingList.value[idx] = { ...item, isBought: !item.isBought }; 
-                addLog('購物', `更新購買狀態: ${item.name}`);
-            } 
+        const editShopping = (item) => { isEditingShopping.value = true; editingShoppingId.value = item.id; shoppingModalData.value = { description: '', image: '', link: '', ...item }; showShoppingModal.value = true; };
+        const toggleBought = (item) => {
+            const nextVal = !item.isBought; // 寫入明確值，兩人同時按不會互相抵銷
+            mutateList('shopping', arr => arr.map(l => l.id === item.id ? { ...l, isBought: nextVal } : l));
+            addLog('購物', `${nextVal ? '已買' : '取消已買'}: ${item.name}`);
         };
-        const saveShoppingItem = async () => { 
-            if(!shoppingModalData.value.name) { showToast('Name required', 'error'); return; } 
-            isSubmitting.value = true;
-            try {
-                const imageUrl = shoppingModalData.value.image;
-                const itemData = { ...shoppingModalData.value, image: imageUrl };
-                if(isEditingShopping.value) { 
-                    const idx = shoppingList.value.findIndex(l => l.id === editingShoppingId.value); 
-                    if(idx !== -1) shoppingList.value[idx] = { ...itemData, id: editingShoppingId.value }; 
-                    addLog('購物', `修改物品: ${itemData.name}`);
-                } else { 
-                    shoppingList.value.push({ id: Date.now(), ...itemData }); 
-                    addLog('購物', `新增物品: ${itemData.name}`);
-                }
-                showShoppingModal.value = false; showToast('Saved');
-            } catch (e) { console.error(e); showToast('Error', 'error'); } finally { isSubmitting.value = false; }
+        const saveShoppingItem = () => {
+            if (!shoppingModalData.value.name) { showToast('請輸入名稱', 'error'); return; }
+            const data = { ...shoppingModalData.value };
+            if (isEditingShopping.value) {
+                const id = editingShoppingId.value;
+                mutateList('shopping', arr => arr.map(l => l.id === id ? { ...l, ...data, id } : l));
+                addLog('購物', `修改物品: ${data.name}`);
+            } else {
+                const item = { ...data, id: uid() };
+                mutateList('shopping', arr => [...arr, item]);
+                addLog('購物', `新增物品: ${data.name}`);
+            }
+            showShoppingModal.value = false; showToast('已儲存');
         };
 
-        const fetchWeather = async () => { 
-            const coords = cityCoords[weatherCity.value]; 
-            if(!coords) return; 
-            try { 
-                const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=Asia%2FSeoul`); 
-                const json = await res.json(); 
-                if(json && json.daily) weatherData.value = json; 
-            } catch(e) { console.warn('Weather fetch failed', e); } 
+        // ===== 天氣：抓 16 天，涵蓋整段旅程並標示旅遊日 =====
+        const fetchWeather = async () => {
+            const coords = cityCoords[weatherCity.value];
+            if (!coords) return;
+            try {
+                const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=16`);
+                const json = await res.json();
+                if (json && json.daily) weatherData.value = json;
+            } catch (e) { console.warn('Weather fetch failed', e); }
         };
-        const getWeatherDay = (idx) => { const d = new Date(); d.setDate(d.getDate() + idx); return ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()]; };
-        const getWeatherIcon = (c) => { if (c === 0) return 'fa-solid fa-sun'; if (c <= 3) return 'fa-solid fa-cloud-sun'; if (c <= 48) return 'fa-solid fa-smog'; if (c <= 67) return 'fa-solid fa-cloud-rain'; if (c <= 77) return 'fa-regular fa-snowflake'; if (c > 80 && c < 85) return 'fa-solid fa-cloud-showers-heavy'; if (c >= 85) return 'fa-solid fa-snowflake'; return 'fa-solid fa-cloud'; };
+        const weatherDays = computed(() => {
+            const d = weatherData.value.daily;
+            if (!d || !d.time) return [];
+            const list = d.time.map((iso, i) => {
+                const dt = new Date(iso + 'T00:00:00Z');
+                return { iso, label: iso.slice(5).replace('-', '/'), dow: ['日', '一', '二', '三', '四', '五', '六'][dt.getUTCDay()], code: d.weathercode[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], pop: d.precipitation_probability_max ? d.precipitation_probability_max[i] : null, isTrip: iso >= '2026-12-19' && iso <= TRIP_END_ISO };
+            });
+            const endIdx = list.findIndex(x => x.iso === TRIP_END_ISO);
+            return list.slice(0, Math.max(7, endIdx + 1));
+        });
+        // WMO 天氣代碼：舊版把 80（陣雨）歸為陰天、95-99（雷雨）誤判為下雪
+        const getWeatherIcon = (c) => {
+            if (c === 0) return 'fa-solid fa-sun';
+            if (c <= 2) return 'fa-solid fa-cloud-sun';
+            if (c === 3) return 'fa-solid fa-cloud';
+            if (c === 45 || c === 48) return 'fa-solid fa-smog';
+            if (c >= 51 && c <= 67) return 'fa-solid fa-cloud-rain';
+            if (c >= 71 && c <= 77) return 'fa-regular fa-snowflake';
+            if (c >= 80 && c <= 82) return 'fa-solid fa-cloud-showers-heavy';
+            if (c === 85 || c === 86) return 'fa-solid fa-snowflake';
+            if (c >= 95) return 'fa-solid fa-cloud-bolt';
+            return 'fa-solid fa-cloud';
+        };
+
+        // ===== 功能：每日花費摘要與人均 =====
+        const dailySummary = computed(() => {
+            const map = {};
+            publicExpenses.value.filter(e => e.type !== 'repayment').forEach(e => {
+                const d = normDate(e.date);
+                if (!map[d]) map[d] = { date: d, total: 0, count: 0, byMember: Object.fromEntries(members.value.map(m => [m, { paid: 0, share: 0 }])) };
+                const row = map[d]; const amt = Number(e.amount) || 0;
+                row.total += amt; row.count++;
+                if (row.byMember[e.payer]) row.byMember[e.payer].paid += amt;
+                members.value.forEach(m => { row.byMember[m].share += getMyShare(e, m); });
+            });
+            return Object.values(map).sort((a, b) => dateKey(b.date) - dateKey(a.date)).map(r => ({ ...r, perHead: r.total / members.value.length }));
+        });
+        const selectedDaySummary = computed(() => selectedDateFilter.value === 'ALL' ? null : (dailySummary.value.find(r => r.date === selectedDateFilter.value) || null));
+        const tripDayLabel = (d) => { const idx = Object.values(dayDates).indexOf(String(d).slice(5)); return idx >= 0 ? `Day ${idx + 1}` : '行前/其他'; };
+
+        // ===== 功能：退稅追蹤 =====
+        // 規則（2026）：單張收據含稅滿 ₩15,000 可退；現場即時退稅限單筆未滿 ₩1,000,000、整趟合計 ₩5,000,000；實際退回約 5–8%
+        const TAX_MIN_KRW = 15000, INSTANT_RECEIPT_LIMIT = 1000000, INSTANT_TRIP_LIMIT = 5000000, TAX_EST_RATE = 0.05;
+        const taxStatusList = [ { id: 'none', name: '不退' }, { id: 'instant', name: '現場退' }, { id: 'pending', name: '待退' }, { id: 'done', name: '已退' } ];
+        const taxLabel = (id) => (taxStatusList.find(t => t.id === id) || {}).name || '';
+        const expKRW = (e) => e.originalCurrency === 'KRW' ? (Number(e.originalAmount) || 0) : Math.round((Number(e.amount) || 0) / exchangeRate.value);
+        const formKRW = computed(() => { const v = Number(newExpense.value.inputAmount) || 0; return currencyMode.value === 'KRW' ? v : Math.round(v / exchangeRate.value); });
+        const taxScope = ref('mine');
+        const taxVisible = computed(() => expenses.value.filter(e => e.type !== 'repayment' && (!e.isPrivate || e.payer === currentUser.value) && (taxScope.value === 'all' || e.payer === currentUser.value)));
+        const taxItems = computed(() => sortByDateDesc(taxVisible.value.filter(e => e.taxRefund && e.taxRefund !== 'none')));
+        const taxCandidates = computed(() => sortByDateDesc(taxVisible.value.filter(e => !e.taxRefund && e.category === 'shopping' && expKRW(e) >= TAX_MIN_KRW)));
+        const taxSummary = computed(() => {
+            const s = { pending: 0, pendingKRW: 0, instant: 0, instantKRW: 0, done: 0, doneKRW: 0 };
+            taxItems.value.forEach(e => { if (s[e.taxRefund] !== undefined) { s[e.taxRefund]++; s[e.taxRefund + 'KRW'] += expKRW(e); } });
+            return s;
+        });
+        const myInstantKRW = computed(() => expenses.value.filter(e => e.payer === currentUser.value && e.taxRefund === 'instant').reduce((s, e) => s + expKRW(e), 0));
+        const setTaxStatus = (exp, status) => {
+            if (!exp.id) { showToast('資料同步中，請稍後再試', 'warning'); return; }
+            mutateList('expenses', arr => arr.map(e => e.id === exp.id ? { ...e, taxRefund: status } : e));
+            addLog('退稅', exp.isPrivate ? '更新一筆私人支出的退稅狀態' : `${exp.description} → ${taxLabel(status)}`);
+        };
+
+        // ===== 功能：行程卡一鍵導航 =====
+        const navSheet = ref({ show: false, title: '', candidates: [] });
+        const HANGUL_PAREN = /\(([^)]*[가-힣][^)]*)\)/;
+        const cleanQuery = (s) => String(s || '').replace(/^[•\-\s]+/, '').replace(/^[^：:]{1,6}[：:]\s*/, '').replace(/\s-\S+$/, '').trim();
+        const navCandidates = (item) => {
+            const out = [];
+            const push = (label, query) => { const q = String(query || '').trim(); if (q && !out.some(o => o.query === q)) out.push({ label: String(label || q).trim(), query: q }); };
+            if (item.navQuery) String(item.navQuery).split(/[;；\n]/).forEach(q => push(q, q));
+            else cleanQuery(item.destination).split(/\s+[\/&]\s+/).forEach(q => push(q, q));
+            String(item.description || '').split('\n').forEach(line => {
+                const m = line.match(HANGUL_PAREN);
+                if (m) push(`韓文地址 ${m[1].trim()}`, m[1].trim());
+                else if (/^\s*•/.test(line)) { const q = cleanQuery(line); push(q, q.replace(/\s*\([^)]*\)\s*$/, '') || q); }
+            });
+            return out.slice(0, 12);
+        };
+        const mapUrl = (app, q) => {
+            const e = encodeURIComponent(q);
+            if (app === 'naver') return `https://map.naver.com/p/search/${e}`;
+            if (app === 'kakao') return `https://map.kakao.com/link/search/${e}`;
+            return `https://www.google.com/maps/search/?api=1&query=${e}`;
+        };
+        const openNav = (item) => {
+            const candidates = navCandidates(item);
+            if (!candidates.length) { showToast('沒有可導航的地點', 'warning'); return; }
+            navSheet.value = { show: true, title: item.destination, candidates };
+        };
+
+        // ===== 功能：常用韓文卡片 =====
+        const toolsSection = ref('phrase');
+        const PHRASES = {
+            '交通': [
+                { ko: '이 주소로 가 주세요.', rom: 'i juso-ro ga juseyo', zh: '請載我到這個地址' },
+                { ko: '인천공항 제1터미널로 가 주세요.', rom: 'incheon-gonghang je-il teomineol-lo ga juseyo', zh: '請到仁川機場第一航廈' },
+                { ko: '여기서 세워 주세요.', rom: 'yeogiseo sewo juseyo', zh: '請在這裡停車' },
+                { ko: '트렁크 좀 열어 주세요.', rom: 'teureongkeu jom yeoreo juseyo', zh: '請幫我開後車廂' },
+                { ko: '카드로 결제할게요.', rom: 'kadeu-ro gyeoljehalgeyo', zh: '我要刷卡付款' },
+                { ko: '이 역은 어디예요?', rom: 'i yeogeun eodiyeyo?', zh: '這個車站在哪裡？' },
+            ],
+            '素食/餐廳': [
+                { ko: '저는 비건이에요. 고기, 생선, 계란, 우유를 안 먹어요.', rom: 'jeoneun bigeon-ieyo. gogi, saengseon, gyeran, uyu-reul an meogeoyo', zh: '我吃全素，不吃肉、魚、蛋、奶' },
+                { ko: '고기 빼 주세요.', rom: 'gogi ppae juseyo', zh: '請不要放肉' },
+                { ko: '멸치 육수나 젓갈이 들어가나요?', rom: 'myeolchi yuksu-na jeotgari deureoganayo?', zh: '有用小魚乾高湯或醃海鮮（魚露）嗎？' },
+                { ko: '네 명이에요.', rom: 'ne myeong-ieyo', zh: '我們 4 位' },
+                { ko: '덜 맵게 해 주세요.', rom: 'deol maepge hae juseyo', zh: '請做不要太辣' },
+                { ko: '물 좀 주세요.', rom: 'mul jom juseyo', zh: '請給我水' },
+                { ko: '포장해 주세요.', rom: 'pojanghae juseyo', zh: '請幫我打包／外帶' },
+                { ko: '따로 계산해 주세요.', rom: 'ttaro gyesanhae juseyo', zh: '請分開結帳' },
+                { ko: '계산해 주세요.', rom: 'gyesanhae juseyo', zh: '請結帳' },
+            ],
+            '購物/退稅': [
+                { ko: '이거 얼마예요?', rom: 'igeo eolmayeyo?', zh: '這個多少錢？' },
+                { ko: '택스 리펀 되나요?', rom: 'taekseu ripeon doenayo?', zh: '可以退稅嗎？' },
+                { ko: '즉시 환급 되나요?', rom: 'jeuksi hwangeup doenayo?', zh: '可以現場直接退稅嗎？' },
+                { ko: '영수증 한 장으로 해 주세요.', rom: 'yeongsujeung han jang-euro hae juseyo', zh: '請開在同一張收據（湊滿退稅門檻）' },
+                { ko: '입어 봐도 돼요?', rom: 'ibeo bwado dwaeyo?', zh: '可以試穿嗎？' },
+                { ko: '다른 사이즈 있어요?', rom: 'dareun saijeu isseoyo?', zh: '有其他尺寸嗎？' },
+                { ko: '봉투 주세요.', rom: 'bongtu juseyo', zh: '請給我袋子' },
+                { ko: '영수증 주세요.', rom: 'yeongsujeung juseyo', zh: '請給我收據' },
+            ],
+            '緊急/生活': [
+                { ko: '도와주세요!', rom: 'dowa juseyo!', zh: '請幫幫我！' },
+                { ko: '화장실이 어디예요?', rom: 'hwajangsiri eodiyeyo?', zh: '廁所在哪裡？' },
+                { ko: '약국이 어디예요?', rom: 'yakgugi eodiyeyo?', zh: '藥局在哪裡？' },
+                { ko: '병원에 가야 해요.', rom: 'byeongwon-e gaya haeyo', zh: '我需要去醫院' },
+                { ko: '길을 잃었어요.', rom: 'gireul ireosseoyo', zh: '我迷路了' },
+                { ko: '한국어를 못해요.', rom: 'hangugeo-reul motaeyo', zh: '我不會說韓文' },
+            ],
+        };
+        const phraseCategories = ['地址', ...Object.keys(PHRASES)];
+        const phraseCat = ref('地址');
+        const addressCards = computed(() => locations.value.map(l => {
+            const desc = String(l.description || '');
+            const m = desc.match(HANGUL_PAREN) || desc.match(/([가-힣][가-힣\s\d\-]+)/);
+            return m ? { ko: m[1].trim(), rom: '', zh: l.name, pre: '이 주소로 가 주세요 · 請載我到這裡' } : null;
+        }).filter(Boolean));
+        const currentPhrases = computed(() => phraseCat.value === '地址' ? addressCards.value : (PHRASES[phraseCat.value] || []));
+        const phraseModal = ref({ show: false, ko: '', rom: '', zh: '', pre: '' });
+        const openPhrase = (p) => { phraseModal.value = { show: true, pre: '', rom: '', ...p }; };
+        const speak = (text) => {
+            if (!('speechSynthesis' in window)) { showToast('此裝置不支援語音播放', 'warning'); return; }
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'ko-KR'; u.rate = 0.85;
+            const v = window.speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('ko'));
+            if (v) u.voice = v;
+            window.speechSynthesis.speak(u);
+        };
+
+        const anyModalOpen = computed(() => showImageModal.value || confirmModal.value.show || expenseActionModal.value.show || showPersonalExpenseModal.value || showSettleModal.value || showHistoryModal.value || showTrafficModal.value || showLocationModal.value || showShoppingModal.value || showDevModal.value || navSheet.value.show || phraseModal.value.show);
+        watch(anyModalOpen, (val) => { if (val) document.body.classList.add('modal-open'); else document.body.classList.remove('modal-open'); });
+
+        // ===== 備份匯出 =====
+        const downloadFile = (content, filename, type) => {
+            const blob = new Blob([content], { type });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob); a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        };
+        const stamp = () => getKoreaDateStr().replace(/\//g, '') + '-' + getKoreaTimeStr().replace(':', '');
+        const exportBackup = () => {
+            const data = { exportedAt: new Date().toISOString(), version: APP_VERSION, traffic: trafficList.value, expenses: expenses.value, locations: locations.value, shopping_list: shoppingList.value, budgets: userBudgets.value, exchangeRate: exchangeRate.value };
+            downloadFile(JSON.stringify(data, null, 2), `seoul-trip-backup-${stamp()}.json`, 'application/json');
+            showToast('已匯出完整備份');
+        };
+        const exportCSV = () => {
+            const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const header = ['日期', '項目', '分類', '付款人', '分攤對象', '原幣別', '原金額', '台幣', '類型', '退稅'];
+            const rows = sortByDateDesc(publicExpenses.value).map(e => [normDate(e.date), e.description, (categories.value.find(c => c.id === e.category) || {}).name || '', e.payer, (e.beneficiaries || members.value).join('/'), e.originalCurrency || 'TWD', e.originalAmount ?? e.amount, Math.round(e.amount), e.type === 'repayment' ? '還款' : '支出', taxLabel(e.taxRefund)].map(esc).join(','));
+            downloadFile('﻿' + [header.map(esc).join(','), ...rows].join('\n'), `seoul-expenses-${stamp()}.csv`, 'text/csv;charset=utf-8');
+            showToast('已匯出分帳明細');
+        };
 
         return {
             isLoading, loadingTooLong, isSubmitting, isProcessingImg, currentUser, setUser, isLocked, confirmLogout, toggleGlobalLock, isOnline,
-            currentTab, tabNameMap, currentDay, days, dayDates, members, expenses, newExpense, totalExpense, debts, addExpense, askDelete, confirmModal, confirmAction, exchangeRate, currencyMode, calculatedTWD, trafficList, filteredTraffic, showTrafficModal, trafficModalData, openTrafficModal, saveTraffic, editTraffic, copyTraffic, getTransportIcon, isEditingTraffic, toast, locations, showLocationModal, locationModalData, openLocationModal, editLocation, saveLocation, isEditingLocation, shoppingList, showShoppingModal, shoppingModalData, openShoppingModal, editShopping, saveShoppingItem, isEditingShopping, handleImageUpload, currentShoppingMember, toggleShoppingMember, filteredShoppingList, sortedShoppingList, toggleBought, weatherCity, weatherData, fetchWeather, getWeatherDay, getWeatherIcon, handleExpenseImage, showImageModal, viewImageSrc, openImageModal,
-            isToday, currentTimePercent, toggleBeneficiary, toggleAllBeneficiaries, isAllBeneficiaries,
+            currentTab, tabNameMap, currentDay, days, dayDates, members, expenses, newExpense, totalExpense, debts, addExpense, askDelete, confirmModal, confirmAction, exchangeRate, currencyMode, calculatedTWD, trafficList, filteredTraffic, showTrafficModal, trafficModalData, openTrafficModal, saveTraffic, editTraffic, copyTraffic, getTransportIcon, isEditingTraffic, toast, locations, showLocationModal, locationModalData, openLocationModal, editLocation, saveLocation, isEditingLocation, shoppingList, showShoppingModal, shoppingModalData, openShoppingModal, editShopping, saveShoppingItem, isEditingShopping, handleImageUpload, currentShoppingMember, toggleShoppingMember, filteredShoppingList, sortedShoppingList, toggleBought, weatherCity, weatherData, weatherDays, fetchWeather, getWeatherIcon, handleExpenseImage, showImageModal, viewImageSrc, openImageModal,
+            isToday, currentItemIndex, toggleBeneficiary, toggleAllBeneficiaries, isAllBeneficiaries,
             categories, getMyShare, myCategoryAnalysis, getCategoryIcon,
             expenseActionModal, openExpenseAction, triggerEditExpense, triggerDeleteExpense, editingExpenseId, cancelEditExpense, calcKRW,
-            uniqueDates, selectedDateFilter, filteredHistory, userBudgets, myBudgetTWD, saveBudget, myExpenses, myTotalSpentTWD, myRemaining, 
+            splitDates, myDates, selectedDateFilter, filteredHistory, userBudgets, myBudgetTWD, saveBudget, myExpenses, myTotalSpentTWD, myRemaining,
             showPersonalExpenseModal, personalExpenseData, savePersonalExpense,
             accountingDateFilter, filteredMyExpenses, myDebts, progressBarColor, calcKRWFromTWD,
             showSettleModal, settleData, openSettleModal, confirmSettle, showHistoryModal, historyList, historyTargetName, openHistoryModal,
-            systemLogs, showDevModal, reloadApp
+            systemLogs, showDevModal, reloadApp, safeUrl,
+            rateLocked, editingRate, rateInput, startEditRate, saveManualRate, unlockRate, exportBackup, exportCSV,
+            dailySummary, selectedDaySummary, tripDayLabel,
+            taxStatusList, taxLabel, expKRW, formKRW, taxScope, taxItems, taxCandidates, taxSummary, myInstantKRW, setTaxStatus, INSTANT_TRIP_LIMIT, INSTANT_RECEIPT_LIMIT, TAX_EST_RATE,
+            navSheet, openNav, mapUrl, toolsSection, phraseCategories, phraseCat, currentPhrases, phraseModal, openPhrase, speak
         };
     }
 }).mount('#app');
+
 </script>
 </body>
 </html>
