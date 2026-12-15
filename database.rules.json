@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "seuol": {
+      ".read": "auth != null && auth.provider === 'anonymous'",
+      ".write": "auth != null && auth.provider === 'anonymous'"
+    }
+  }
+}

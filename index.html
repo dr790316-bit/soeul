@@ -571,21 +571,22 @@ import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/1
 import { createApp, ref, computed, onMounted, watch, nextTick } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.js';
 
 // VERSION CONTROL
-const APP_VERSION = '2026.12.19.seuol_v2';
+const APP_VERSION = '2026.12.15.seuol_firebase_anon_v3';
 
-// ===== Firebase：soeultravel 專案（Spark 免費方案）=====
-// 請到 Firebase 控制台 → 專案設定 → 您的應用程式 → SDK 設定與配置，
-// 把 soeultravel 的設定值貼到下方，取代 YOUR_ 開頭的欄位。
-// 只使用免費功能：Realtime Database + 匿名登入。
-// 不使用 Cloud Storage、Cloud Functions 等需升級 Blaze 計費方案的服務。
+// ===== Firebase：soeultravel 專案 =====
+// Web SDK 設定取自 Firebase 專案設定；Realtime Database 使用 asia-southeast1 執行個體。
+// apiKey 是 Web SDK 專案識別設定，不可取代 Realtime Database Security Rules。
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
-  projectId: "YOUR_PROJECT_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyAPzvsw_cGH4Bk5hhPS4owqBGLQ3-Ultm0",
+  authDomain: "soeultravel.firebaseapp.com",
+  databaseURL: "https://soeultravel-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "soeultravel",
+  storageBucket: "soeultravel.firebasestorage.app",
+  messagingSenderId: "37555194492",
+  appId: "1:37555194492:web:7d189e01d35733d4d197f9",
+  measurementId: "G-WT80EWEVC8"
 };
-const isFirebaseConfigured = !Object.values(firebaseConfig).some(v => /YOUR_/.test(String(v)));
+const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.databaseURL && firebaseConfig.projectId && firebaseConfig.appId);
 
 let db = null;
 let authReady = Promise.resolve(false);
@@ -594,10 +595,17 @@ if (isFirebaseConfigured) {
         const fbApp = initializeApp(firebaseConfig);
         db = getDatabase(fbApp);
         const auth = getAuth(fbApp);
-        authReady = Promise.race([
-            signInAnonymously(auth).then(() => { console.log("Authenticated"); return true; }).catch((error) => { console.error("Login failed:", error); return false; }),
-            new Promise(resolve => setTimeout(() => resolve(false), 4000))
-        ]);
+        // 匿名登入完成後才開始訂閱雲端資料；不使用短時間 Promise.race，
+        // 避免網路稍慢時誤判登入失敗，導致本次頁面不再啟動雲端監聽。
+        authReady = signInAnonymously(auth)
+            .then((credential) => {
+                console.log("Firebase anonymous authentication completed.", credential.user.uid);
+                return true;
+            })
+            .catch((error) => {
+                console.error("Firebase anonymous login failed:", error);
+                return false;
+            });
     } catch (error) {
         console.error("Firebase Init Error:", error);
         db = null;
@@ -674,7 +682,7 @@ const app = createApp({
         const toast = ref({ show: false, message: '', icon: '' });
         const confirmModal = ref({ show: false, title: '', message: '', targetId: null, targetType: '' });
         const expenseActionModal = ref({ show: false, item: {} }); 
-        const fixedMembers = ['嘉旺', '明學', '聿玄', '郡哲'];
+        const fixedMembers = ['明學', '嘉旺', '郡哲', '聿玄'];
         const showImageModal = ref(false);
         const viewImageSrc = ref('');
         const cityCoords = { 
@@ -794,7 +802,7 @@ const app = createApp({
 
         const setUser = (name) => { currentUser.value = name; try { localStorage.setItem('seuol_user', name); } catch(e){} newExpense.value.payer = name; shoppingModalData.value.owner = name; if (userBudgets.value && userBudgets.value[name]) myBudgetTWD.value = userBudgets.value[name]; else myBudgetTWD.value = 0; currentShoppingMember.value = name; };
         const confirmLogout = () => { if(confirm("切換使用者?")) { currentUser.value = null; localStorage.removeItem('seuol_user'); } };
-        const toggleGlobalLock = () => { if(db) set(dbRef(db, 'seuol/global_settings/is_locked'), !isLocked.value); };
+        const toggleGlobalLock = () => { if (db && isFirebaseReady.value) set(dbRef(db, 'seuol/global_settings/is_locked'), !isLocked.value).catch(e => { console.error('Firebase 鎖定狀態更新失敗:', e); showToast('雲端更新失敗，請稍後再試', 'error'); }); else showToast('雲端尚未完成同步，暫時無法更改鎖定狀態', 'warning'); };
         const saveBudget = () => { if (currentUser.value) { if(!userBudgets.value) userBudgets.value = {}; userBudgets.value[currentUser.value] = myBudgetTWD.value; } };
 
         const addLog = (action, details) => {
@@ -837,31 +845,63 @@ const app = createApp({
             const savedUser = localStorage.getItem('seuol_user');
             if(savedUser && members.value.includes(savedUser)) setUser(savedUser);
             setTimeout(() => { if(isLoading.value) loadingTooLong.value = true; }, 3000);
-            setTimeout(() => { if(isLoading.value) { isLoading.value = false; loadLocalData(); isFirebaseReady.value = true; showToast('網路逾時，使用離線資料', 'warning'); } }, 6000);
+            // 逾時只切換為離線顯示，不開啟雲端寫入；避免初始快照未到齊時以本機舊資料覆蓋雲端。
+            setTimeout(() => {
+                if (isLoading.value) {
+                    loadLocalData();
+                    isLoading.value = false;
+                    showToast('雲端載入逾時，暫時使用本機資料（尚未同步）', 'warning');
+                }
+            }, 6000);
 
-            if(db) {
-                await authReady;
-                let loadCheck = 0;
-                const checkLoad = () => { loadCheck++; if(loadCheck >= 2) { isLoading.value = false; isFirebaseReady.value = true; } };
-                
-                const handleRemoteUpdate = (refValue, targetRef, fallbackData = []) => { 
-                    const val = (refValue && refValue.length > 0) ? refValue : fallbackData; 
-                    if (JSON.stringify(targetRef.value) !== JSON.stringify(val)) { 
-                        isRemoteUpdate.value = true; 
-                        targetRef.value = val; 
-                        nextTick(() => { isRemoteUpdate.value = false; }); 
-                    } 
-                };
+            if (db) {
+                const authenticated = await authReady;
+                if (!authenticated) {
+                    loadLocalData();
+                    isLoading.value = false;
+                    showToast('Firebase 匿名登入未完成，暫時使用本機資料', 'warning');
+                } else {
+                    const requiredInitialSnapshots = 8;
+                    const receivedInitialSnapshots = new Set();
+                    let initialLoadFailed = false;
+                    const checkLoad = (key) => {
+                        receivedInitialSnapshots.add(key);
+                        if (!initialLoadFailed && receivedInitialSnapshots.size === requiredInitialSnapshots) {
+                            isFirebaseReady.value = true;
+                            isLoading.value = false;
+                        }
+                    };
+                    const onLoadError = (path, error) => {
+                        initialLoadFailed = true;
+                        console.error(`Firebase 讀取失敗 (${path}):`, error);
+                        if (isLoading.value) {
+                            loadLocalData();
+                            isLoading.value = false;
+                        }
+                        showToast('Firebase 讀取失敗，請檢查資料庫規則或網路', 'error');
+                    };
+                    const handleRemoteUpdate = (refValue, targetRef, fallbackData = []) => {
+                        const val = (Array.isArray(refValue) && refValue.length > 0) ? refValue : fallbackData;
+                        if (JSON.stringify(targetRef.value) !== JSON.stringify(val)) {
+                            isRemoteUpdate.value = true;
+                            targetRef.value = val;
+                            nextTick(() => { isRemoteUpdate.value = false; });
+                        }
+                    };
 
-                onValue(dbRef(db, 'seuol/traffic'), (s) => { handleRemoteUpdate(s.val(), trafficList, defaultSeoulTraffic); checkLoad(); });
-                onValue(dbRef(db, 'seuol/expenses'), (s) => { handleRemoteUpdate(s.val(), expenses, []); checkLoad(); });
-                onValue(dbRef(db, 'seuol/locations'), (s) => { handleRemoteUpdate(s.val(), locations, defaultSeoulLocations); });
-                onValue(dbRef(db, 'seuol/shopping_list'), (s) => { handleRemoteUpdate(s.val(), shoppingList, []); });
-                onValue(dbRef(db, 'seuol/budgets'), (s) => { const val = s.val() || {}; userBudgets.value = val; if(currentUser.value && val[currentUser.value]) myBudgetTWD.value = val[currentUser.value]; });
-                onValue(dbRef(db, 'seuol/systemLogs'), (s) => { handleRemoteUpdate(s.val(), systemLogs, []); });
-                onValue(dbRef(db, 'seuol/exchangeRate'), (s) => { if(s.val()) exchangeRate.value = parseFloat(s.val()); });
-                onValue(dbRef(db, 'seuol/global_settings/is_locked'), (s) => { isLocked.value = !!s.val(); });
-            } else { loadLocalData(); isLoading.value = false; }
+                    onValue(dbRef(db, 'seuol/traffic'), (s) => { handleRemoteUpdate(s.val(), trafficList, defaultSeoulTraffic); checkLoad('traffic'); }, (e) => onLoadError('seuol/traffic', e));
+                    onValue(dbRef(db, 'seuol/expenses'), (s) => { handleRemoteUpdate(s.val(), expenses, []); checkLoad('expenses'); }, (e) => onLoadError('seuol/expenses', e));
+                    onValue(dbRef(db, 'seuol/locations'), (s) => { handleRemoteUpdate(s.val(), locations, defaultSeoulLocations); checkLoad('locations'); }, (e) => onLoadError('seuol/locations', e));
+                    onValue(dbRef(db, 'seuol/shopping_list'), (s) => { handleRemoteUpdate(s.val(), shoppingList, []); checkLoad('shopping_list'); }, (e) => onLoadError('seuol/shopping_list', e));
+                    onValue(dbRef(db, 'seuol/budgets'), (s) => { const val = s.val() || {}; userBudgets.value = val; if (currentUser.value && val[currentUser.value] !== undefined) myBudgetTWD.value = val[currentUser.value]; checkLoad('budgets'); }, (e) => onLoadError('seuol/budgets', e));
+                    onValue(dbRef(db, 'seuol/systemLogs'), (s) => { handleRemoteUpdate(s.val(), systemLogs, []); checkLoad('systemLogs'); }, (e) => onLoadError('seuol/systemLogs', e));
+                    onValue(dbRef(db, 'seuol/exchangeRate'), (s) => { const val = Number(s.val()); if (Number.isFinite(val) && val > 0) exchangeRate.value = val; checkLoad('exchangeRate'); }, (e) => onLoadError('seuol/exchangeRate', e));
+                    onValue(dbRef(db, 'seuol/global_settings/is_locked'), (s) => { isLocked.value = !!s.val(); checkLoad('global_lock'); }, (e) => onLoadError('seuol/global_settings/is_locked', e));
+                }
+            } else {
+                loadLocalData();
+                isLoading.value = false;
+            }
             fetchRealTimeExchangeRate(); fetchWeather();
         });
 
@@ -869,7 +909,7 @@ const app = createApp({
             watch(source, (v) => {
                 if (isRemoteUpdate.value) return;
 
-                if(db && isFirebaseReady.value) set(dbRef(db, dbPath), v).catch(e => console.error(e));
+                if (db && isFirebaseReady.value) set(dbRef(db, dbPath), v).catch(e => { console.error(`Firebase 寫入失敗 (${dbPath}):`, e); showToast('雲端同步失敗，資料暫存在本機', 'error'); });
 
                 try {
                     localStorage.setItem(storageKey, JSON.stringify(v));
@@ -909,7 +949,7 @@ const app = createApp({
 
         watch(exchangeRate, (v) => { 
             try { localStorage.setItem('seuol_exchangeRate', v); } catch(e){} 
-            if(db) set(dbRef(db, 'seuol/exchangeRate'), v); 
+            if (db && isFirebaseReady.value) set(dbRef(db, 'seuol/exchangeRate'), v).catch(e => console.error('Firebase 匯率同步失敗:', e)); 
         });
 
         const filteredTraffic = computed(() => trafficList.value.filter(item => item.day === currentDay.value).sort((a, b) => a.time.localeCompare(b.time)));
