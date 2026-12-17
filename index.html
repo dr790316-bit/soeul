@@ -756,6 +756,168 @@
             </div>
         </div>
 
+        <!-- 快速記帳按鈕 -->
+        <button v-if="currentUser && !isLocked && currentTab !== 'split' && !isLoading" @click="openQuickAdd()" class="fixed right-6 z-30 h-14 pl-5 pr-6 rounded-full bg-camel-300 text-white shadow-lg shadow-camel-200 flex items-center font-bold text-sm active:scale-95 transition" style="bottom: calc(1.5rem + env(safe-area-inset-bottom))"><i class="fa-solid fa-won-sign mr-2"></i>記帳</button>
+
+        <!-- 快速記帳 -->
+        <div v-if="quickAdd.show" class="fixed inset-0 bg-sumi/30 backdrop-blur-sm z-[225] flex items-end sm:items-center justify-center" @click.self="quickAdd.show = false">
+            <div class="bg-white w-full sm:max-w-sm rounded-t-[32px] sm:rounded-[32px] p-5 shadow-2xl animate-fade-in-up max-h-[92dvh] overflow-y-auto" style="padding-bottom: calc(1.25rem + env(safe-area-inset-bottom))" id="quick-add">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-sumi tracking-wide"><i class="fa-solid fa-bolt text-camel-300 mr-2"></i>快速記帳</h3>
+                    <button @click="quickAdd.show = false" class="text-stone hover:text-sumi"><i class="fa-solid fa-times text-xl"></i></button>
+                </div>
+                <div class="flex items-center space-x-2 mb-1">
+                    <div class="flex bg-clover-50 rounded-xl p-1 flex-shrink-0"><button @click="quickAdd.currency = 'KRW'" :class="quickAdd.currency === 'KRW' ? 'bg-clover-500 text-white' : 'text-stone'" class="px-2.5 py-2 rounded-lg text-xs font-bold">₩</button><button @click="quickAdd.currency = 'TWD'" :class="quickAdd.currency === 'TWD' ? 'bg-clover-500 text-white' : 'text-stone'" class="px-2.5 py-2 rounded-lg text-xs font-bold">NT$</button></div>
+                    <input v-model.number="quickAdd.amount" type="number" min="0" step="any" inputmode="decimal" placeholder="金額" autofocus class="flex-1 min-w-0 bg-clover-50/60 border border-stone/10 rounded-2xl px-4 py-3 text-2xl font-bold font-mono text-sumi focus:ring-2 focus:ring-camel-300 outline-none" id="quick-amount">
+                </div>
+                <div class="text-right text-[11px] text-stone font-mono mb-4 pr-1">{{ quickAdd.currency === 'KRW' ? '≈ NT$ ' + quickTWD.toLocaleString() : '≈ ₩ ' + quickKRW.toLocaleString() }}</div>
+
+                <input v-model="quickAdd.description" placeholder="項目（可以留空，晚點再補）" class="w-full bg-clover-50/60 border border-stone/10 rounded-2xl px-4 py-3 text-sm text-sumi focus:ring-2 focus:ring-camel-300 outline-none mb-2">
+                <div class="flex flex-wrap gap-1.5 mb-4">
+                    <button v-for="p in recentDescriptions" :key="'r-'+p.label" @click="pickQuickPreset(p)" :class="quickAdd.description === p.label ? 'bg-camel-300 text-white' : 'bg-camel-50 text-camel-500'" class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold max-w-[9rem] truncate"><i class="fa-solid fa-clock-rotate-left mr-1 text-[8px]"></i>{{ p.label }}</button>
+                    <button v-for="p in quickPresets" :key="'p-'+p.label" @click="pickQuickPreset(p)" :class="quickAdd.description === p.label ? 'bg-clover-500 text-white' : 'bg-clover-50 text-stone'" class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold">{{ p.label }}</button>
+                </div>
+
+                <div class="grid grid-cols-6 gap-1.5 mb-4"><button v-for="cat in categories" :key="'q-'+cat.id" @click="quickAdd.category = cat.id" :class="quickAdd.category === cat.id ? 'bg-clover-500 text-white' : 'bg-stone/10 text-stone'" class="flex flex-col items-center py-1.5 rounded-xl"><i :class="cat.icon" class="text-xs mb-0.5"></i><span class="text-[8px] font-bold">{{ cat.name }}</span></button></div>
+
+                <div class="grid grid-cols-3 gap-1.5 mb-3 bg-clover-50 rounded-xl p-1">
+                    <button @click="setQuickSplit('all')" :class="quickAdd.split === 'all' ? 'bg-white text-clover-500 shadow-sm' : 'text-stone'" class="py-2 rounded-lg text-[11px] font-bold">全員平分</button>
+                    <button @click="setQuickSplit('me')" :class="quickAdd.split === 'me' ? 'bg-white text-clover-500 shadow-sm' : 'text-stone'" class="py-2 rounded-lg text-[11px] font-bold">只算我 (私人)</button>
+                    <button @click="setQuickSplit('pick')" :class="quickAdd.split === 'pick' ? 'bg-white text-clover-500 shadow-sm' : 'text-stone'" class="py-2 rounded-lg text-[11px] font-bold">選人</button>
+                </div>
+                <div v-if="quickAdd.split === 'pick'" class="grid grid-cols-4 gap-1.5 mb-3"><button v-for="m in members" :key="'qb-'+m" @click="toggleQuickBen(m)" :class="quickAdd.beneficiaries.includes(m) ? 'bg-camel-300 text-white' : 'bg-stone/10 text-stone'" class="py-2 rounded-lg text-[11px] font-bold truncate">{{ m }}</button></div>
+                <div v-if="quickAdd.split !== 'me'" class="flex items-center mb-3">
+                    <span class="text-[10px] text-stone font-bold mr-2 flex-shrink-0">付款人</span>
+                    <div class="grid grid-cols-4 gap-1.5 flex-1"><button v-for="m in members" :key="'qp-'+m" @click="quickAdd.payer = m" :class="quickAdd.payer === m ? 'bg-clover-500 text-white' : 'bg-clover-50/60 text-sumi'" class="py-1.5 rounded-lg text-[10px] font-bold truncate">{{ m }}</button></div>
+                </div>
+                <div v-if="quickKRW >= 15000" class="mb-3">
+                    <div class="text-[10px] text-camel-500 font-bold mb-1.5"><i class="fa-solid fa-receipt mr-1"></i>退稅</div>
+                    <div class="grid grid-cols-4 gap-1.5"><button v-for="t in taxStatusList" :key="'qt-'+t.id" @click="quickAdd.taxRefund = t.id" :class="quickAdd.taxRefund === t.id ? 'bg-camel-300 text-white' : 'bg-white text-stone border border-stone/15'" class="py-1.5 rounded-lg text-[10px] font-bold">{{ t.name }}</button></div>
+                </div>
+                <div class="flex items-center space-x-2 mb-4">
+                    <div v-if="quickAdd.image" class="relative w-12 h-12 rounded-xl overflow-hidden flex-shrink-0"><img :src="quickAdd.image" class="w-full h-full object-cover"><button @click="quickAdd.image = ''" class="absolute inset-0 bg-black/40 text-white flex items-center justify-center"><i class="fa-solid fa-times"></i></button></div>
+                    <label class="flex-1 h-11 rounded-xl border-2 border-dashed border-clover-200 bg-clover-50/50 flex items-center justify-center text-clover-500 cursor-pointer text-[11px] font-bold gap-2"><i class="fa-solid fa-camera"></i><span>{{ isProcessingImg ? '處理中...' : '拍收據（晚點再補細節）' }}</span><input type="file" accept="image/*" class="hidden" @change="handleQuickImage" :disabled="isProcessingImg"></label>
+                </div>
+                <button @click="saveQuickAdd" :disabled="isSubmitting || isProcessingImg || !quickAdd.amount" class="w-full py-4 rounded-2xl bg-clover-500 text-white font-bold shadow-lg disabled:opacity-50">
+                    記帳 <span v-if="quickAdd.amount" class="font-mono ml-1">{{ quickAdd.currency === 'KRW' ? '₩' : 'NT$' }}{{ Number(quickAdd.amount).toLocaleString() }}</span>
+                    <span v-if="!quickAdd.description" class="text-[10px] opacity-80 ml-1">(草稿)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 匯率計算機 -->
+        <div v-if="calc.show" class="fixed inset-0 bg-sumi/30 backdrop-blur-sm z-[225] flex items-end sm:items-center justify-center" @click.self="calc.show = false">
+            <div class="bg-white w-full sm:max-w-sm rounded-t-[32px] sm:rounded-[32px] p-5 shadow-2xl animate-fade-in-up" style="padding-bottom: calc(1.25rem + env(safe-area-inset-bottom))" id="calc">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-bold text-sumi tracking-wide"><i class="fa-solid fa-calculator text-camel-300 mr-2"></i>匯率換算</h3>
+                    <div class="flex items-center space-x-3"><span class="text-[10px] text-stone font-mono">₩1,000 = NT${{ (exchangeRate * 1000).toFixed(2) }} <span class="text-camel-500">{{ rateLocked ? '手動' : '自動' }}</span></span><button @click="calc.show = false" class="text-stone hover:text-sumi"><i class="fa-solid fa-times text-xl"></i></button></div>
+                </div>
+                <div class="bg-clover-50/70 rounded-2xl p-4 mb-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold text-stone">{{ calc.dir === 'KRW' ? '韓元' : '台幣' }}</span>
+                        <button @click="calcSwap" class="text-[10px] font-bold text-clover-500 bg-white px-2.5 py-1 rounded-full shadow-sm"><i class="fa-solid fa-right-left mr-1"></i>{{ calc.dir === 'KRW' ? '改輸入台幣' : '改輸入韓元' }}</button>
+                    </div>
+                    <div class="text-3xl font-bold font-mono text-sumi text-right mt-1 truncate" id="calc-input">{{ calc.dir === 'KRW' ? '₩' : 'NT$' }} {{ calcNum.toLocaleString() }}</div>
+                    <div class="text-2xl font-bold font-mono text-clover-500 text-right mt-2" id="calc-result">≈ {{ calc.dir === 'KRW' ? 'NT$' : '₩' }} {{ Math.round(calcResult).toLocaleString() }}</div>
+                    <div v-if="calcNum" class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-clover-100 text-[10px] text-stone font-mono">
+                        <div v-if="calc.dir === 'KRW'">刷卡約 NT$ {{ Math.round(calcResult * (1 + CARD_FEE)).toLocaleString() }}<div class="text-[8px]">(含約 1.5% 海外手續費)</div></div>
+                        <div v-else>₩ 金額為參考值<div class="text-[8px]">依目前匯率換算</div></div>
+                        <div class="text-right">四人平分每人<div class="text-sumi font-bold text-[11px]">{{ calc.dir === 'KRW' ? '₩' + Math.round(calcNum / 4).toLocaleString() + ' / NT$' + Math.round(calcResult / 4).toLocaleString() : 'NT$' + Math.round(calcNum / 4).toLocaleString() }}</div></div>
+                    </div>
+                </div>
+                <div v-if="calc.dir === 'KRW'" class="grid grid-cols-4 gap-1.5 mb-2">
+                    <button v-for="n in [1000, 5000, 10000, 50000]" :key="'ca-'+n" @click="calcAdd(n)" class="py-2 rounded-xl bg-camel-50 text-camel-500 text-[11px] font-bold font-mono">+{{ n.toLocaleString() }}</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 mb-3">
+                    <button v-for="k in ['1','2','3','4','5','6','7','8','9','000','0','⌫']" :key="'k-'+k" @click="calcPress(k)" class="py-3.5 rounded-xl bg-stone/10 text-sumi text-lg font-bold font-mono active:bg-clover-100" :data-key="k">{{ k }}</button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button @click="calcPress('C')" class="py-3 rounded-2xl bg-stone/10 text-stone font-bold text-sm">清除</button>
+                    <button @click="calcToExpense" :disabled="isLocked" class="col-span-2 py-3 rounded-2xl bg-clover-500 text-white font-bold text-sm disabled:opacity-50"><i class="fa-solid fa-plus mr-1"></i>記成一筆支出</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 集合點 -->
+        <div v-if="meetupSheet.show" class="fixed inset-0 bg-sumi/30 backdrop-blur-sm z-[215] flex items-end sm:items-center justify-center" @click.self="meetupSheet.show = false">
+            <div class="bg-white w-full sm:max-w-sm rounded-t-[32px] sm:rounded-[32px] p-5 shadow-2xl animate-fade-in-up max-h-[92dvh] overflow-y-auto" style="padding-bottom: calc(1.25rem + env(safe-area-inset-bottom))" id="meetup-sheet">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-sumi tracking-wide"><i class="fa-solid fa-flag text-camel-300 mr-2"></i>集合點</h3>
+                    <button @click="meetupSheet.show = false" class="text-stone hover:text-sumi"><i class="fa-solid fa-times text-xl"></i></button>
+                </div>
+                <div v-if="upcomingMeetups.length === 0" class="text-center text-stone text-xs py-4 mb-3 bg-clover-50/50 rounded-2xl">目前沒有集合點。分頭逛街前設一個，大家手機上都會看到倒數</div>
+                <div class="space-y-3 mb-5">
+                    <div v-for="m in upcomingMeetups" :key="m.id" class="rounded-2xl p-4 border" :class="m.left <= 0 ? 'border-red-300 bg-red-50' : (m.left <= 10 ? 'border-amber-300 bg-amber-50' : 'border-stone/15 bg-white')">
+                        <div class="flex justify-between items-start">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-sumi truncate">{{ m.place }}</div>
+                                <div class="text-[11px] font-mono mt-0.5"><span class="font-bold text-clover-500">{{ m.date.slice(5) }} {{ m.time }}</span><span class="ml-2" :class="m.left <= 0 ? 'text-red-500 font-bold' : 'text-stone'">{{ fmtCountdown(m.left) }}</span></div>
+                                <div v-if="m.note" class="text-[11px] text-sumi/80 mt-1">{{ m.note }}</div>
+                                <div class="text-[9px] text-stone mt-1">由 {{ m.createdBy || '某人' }} 設定</div>
+                            </div>
+                            <button @click="navToMeetup(m)" class="w-9 h-9 flex-shrink-0 rounded-full bg-camel-300 text-white flex items-center justify-center ml-2" aria-label="導航"><i class="fa-solid fa-location-arrow text-xs"></i></button>
+                        </div>
+                        <div class="flex items-center justify-between mt-3">
+                            <div class="flex space-x-1"><span v-for="mem in members" :key="m.id + mem" class="px-1.5 py-0.5 rounded text-[9px] font-bold" :class="(m.arrived || []).includes(mem) ? 'bg-camel-300 text-white' : 'bg-stone/10 text-stone'">{{ mem }}</span></div>
+                            <div class="flex space-x-1.5">
+                                <button @click="toggleArrived(m)" class="px-3 py-1.5 rounded-lg text-[10px] font-bold" :class="(m.arrived || []).includes(currentUser) ? 'bg-stone/10 text-stone' : 'bg-clover-500 text-white'">{{ (m.arrived || []).includes(currentUser) ? '取消已到' : '我到了' }}</button>
+                                <button v-if="!isLocked" @click="deleteMeetup(m)" class="px-2 py-1.5 rounded-lg text-[10px] font-bold bg-red-50 text-red-500" aria-label="取消集合點"><i class="fa-solid fa-trash-can"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div v-if="!isLocked" class="border-t border-dashed border-stone/20 pt-4 space-y-3">
+                    <div class="text-[10px] font-bold text-stone tracking-widest">新增集合點</div>
+                    <input v-model="meetupForm.place" placeholder="集合地點，例如 Olive Young 門口" class="w-full bg-clover-50/60 border border-stone/10 rounded-2xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-camel-300" id="meetup-place">
+                    <div v-if="meetupPlaceSuggestions.length" class="flex flex-wrap gap-1.5"><button v-for="sug in meetupPlaceSuggestions" :key="'ms-'+sug" @click="meetupForm.place = sug" :class="meetupForm.place === sug ? 'bg-camel-300 text-white' : 'bg-clover-50 text-stone'" class="px-2.5 py-1 rounded-lg text-[10px] font-bold max-w-[10rem] truncate">{{ sug }}</button></div>
+                    <div class="flex space-x-2">
+                        <input v-model="meetupForm.date" type="date" class="w-[8.5rem] bg-clover-50/60 border border-stone/10 rounded-2xl px-3 py-3 text-xs font-mono outline-none">
+                        <input v-model="meetupForm.time" type="time" class="flex-1 bg-clover-50/60 border border-stone/10 rounded-2xl px-3 py-3 text-sm font-mono font-bold outline-none" id="meetup-time">
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5"><button v-for="n in [15, 30, 60, 90]" :key="'mi-'+n" @click="setMeetIn(n)" class="py-1.5 rounded-lg bg-camel-50 text-camel-500 text-[10px] font-bold">{{ n < 60 ? n + ' 分鐘後' : (n / 60) + ' 小時後' }}</button></div>
+                    <input v-model="meetupForm.note" placeholder="備註（選填），例如 沒到的先打 LINE" class="w-full bg-clover-50/60 border border-stone/10 rounded-2xl px-4 py-3 text-xs outline-none">
+                    <button @click="saveMeetup" class="w-full py-3.5 rounded-2xl bg-clover-500 text-white font-bold shadow-lg"><i class="fa-solid fa-flag mr-1"></i>設定集合點</button>
+                    <p class="text-[9px] text-stone leading-relaxed">App 開著時，集合前 10 分鐘和時間到會跳提醒（Android 會震動）。iPhone 鎖螢幕或 App 關掉時沒辦法通知，記得自己留意時間。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 韓文卡片編輯 -->
+        <div v-if="phraseEditor.show" class="fixed inset-0 bg-sumi/30 backdrop-blur-sm z-[230] flex items-center justify-center p-4">
+            <div class="bg-white w-full sm:max-w-xs rounded-[32px] p-6 shadow-2xl animate-fade-in-up max-h-[90dvh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-5"><h3 class="font-bold text-sumi tracking-wide"><i class="fa-solid fa-language text-camel-300 mr-2"></i>{{ phraseEditor.id ? '編輯' : '新增' }}韓文卡片</h3><button @click="phraseEditor.show = false" class="text-stone hover:text-sumi"><i class="fa-solid fa-times text-xl"></i></button></div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">中文意思</label>
+                        <input v-model="phraseEditor.zh" type="text" placeholder="例：請給我小份的" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm">
+                        <div class="flex items-center space-x-2 mt-2">
+                            <span class="text-[9px] text-stone">不會韓文？先翻譯：</span>
+                            <a :href="translateUrl('papago', phraseEditor.zh)" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-[#03C75A] text-white text-[10px] font-bold">Papago</a>
+                            <a :href="translateUrl('google', phraseEditor.zh)" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-clover-50 text-clover-500 text-[10px] font-bold">Google</a>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">韓文</label>
+                        <textarea v-model="phraseEditor.ko" lang="ko" placeholder="把翻譯結果貼在這裡" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-base h-20 resize-none"></textarea>
+                        <button v-if="phraseEditor.ko" @click="speak(phraseEditor.ko)" class="mt-1 text-[10px] text-clover-500 font-bold"><i class="fa-solid fa-volume-high mr-1"></i>試聽發音</button>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">羅馬拼音 (選填)</label>
+                        <input v-model="phraseEditor.rom" type="text" placeholder="例：jogeum-man juseyo" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">分類</label>
+                        <div class="flex flex-wrap gap-1.5 mb-2">
+                            <button v-for="c in phraseCategories.filter(c => c !== '地址')" :key="'pc-'+c" @click="phraseEditor.cat = c; phraseEditor.newCat = ''" :class="phraseEditor.cat === c && !phraseEditor.newCat ? 'bg-camel-300 text-white' : 'bg-clover-50 text-stone'" class="px-3 py-1.5 rounded-lg text-[10px] font-bold">{{ c }}</button>
+                        </div>
+                        <input v-model="phraseEditor.newCat" type="text" placeholder="或輸入新分類名稱" class="w-full bg-clover-50 border-none rounded-2xl p-3 text-xs">
+                    </div>
+                    <button @click="savePhrase" class="w-full py-4 rounded-2xl bg-clover-500 text-white font-bold shadow-lg">儲存</button>
+                    <button v-if="phraseEditor.id" @click="deletePhrase" class="w-full py-3 rounded-2xl bg-red-50 text-red-500 font-bold text-sm"><i class="fa-solid fa-trash-can mr-1"></i>刪除這張卡片</button>
+                </div>
+            </div>
+        </div>
+
         <!-- 韓文卡片全螢幕 -->
         <div v-if="phraseModal.show" class="fixed inset-0 z-[240] bg-white flex flex-col items-center justify-center p-8 text-center" @click="phraseModal.show = false">
             <div v-if="phraseModal.pre" class="text-base text-stone mb-6">{{ phraseModal.pre }}</div>
