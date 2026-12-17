@@ -11,14 +11,16 @@
 
     <title>Seoul Trip 🇰🇷</title>
     
-    <link rel="icon" type="image/png" href="app-icon.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="app-icon.png">
+    <!-- App 圖示（?v= 版本號用來強制手機更新快取的舊圖示；以後換圖時把數字 +1） -->
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=2">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=2">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Seoul Trip">
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#F7F8FA">
+    <link rel="manifest" href="manifest.json?v=2">
+    <meta name="theme-color" content="#FFFFFF">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -140,6 +142,7 @@
                     <p class="text-[10px] text-stone tracking-[0.15em] mt-1 font-medium flex items-center">2026.12.19 - 2026.12.23<span v-if="!isOnline" class="ml-2 flex items-center text-red-500 animate-pulse"><i class="fa-solid fa-wifi text-[8px] mr-1"></i> Offline</span></p>
                 </div>
                 <div class="flex items-center space-x-2">
+                    <button @click="openCalc" class="w-9 h-9 rounded-full bg-camel-50 text-camel-500 hover:bg-camel-100 flex items-center justify-center transition-all duration-300 active:scale-95" aria-label="匯率換算"><i class="fa-solid fa-calculator text-xs"></i></button>
                     <button @click="reloadApp" class="w-9 h-9 rounded-full bg-stone/10 text-stone hover:bg-clover-50 hover:text-clover-500 flex items-center justify-center transition-all duration-300 active:scale-95 active:rotate-180" aria-label="refresh">
                         <i class="fa-solid fa-rotate-right text-xs"></i>
                     </button>
@@ -148,6 +151,11 @@
                     <button v-if="currentUser" @click="confirmLogout" class="w-9 h-9 rounded-full bg-clover-500 text-white flex items-center justify-center text-xs font-bold shadow-sm border border-clover-300 relative group">{{ currentUser.substring(0,1) }}<div class="absolute -bottom-1 -right-1 w-3 h-3 bg-camel-300 rounded-full flex items-center justify-center shadow-sm"><i class="fa-solid fa-rotate text-[8px] text-white"></i></div></button>
                 </div>
             </div>
+            <!-- 集合點倒數橫幅（每個分頁都看得到） -->
+            <button v-if="activeMeetup" @click="openMeetupSheet()" id="meetup-banner" class="w-full mb-3 rounded-2xl px-3 py-2 flex items-center justify-between text-left border transition" :class="activeMeetup.left <= 0 ? 'bg-red-500 text-white border-red-500 animate-pulse' : (activeMeetup.left <= 10 ? 'bg-amber-400 text-white border-amber-400' : 'bg-camel-50 text-sumi border-camel-200')">
+                <div class="min-w-0 flex items-center"><i class="fa-solid fa-flag mr-2"></i><div class="min-w-0"><div class="text-xs font-bold truncate">{{ activeMeetup.time }} 集合 · {{ activeMeetup.place }}</div><div class="text-[10px] opacity-90">{{ fmtCountdown(activeMeetup.left) }} · 已到 {{ (activeMeetup.arrived || []).length }}/{{ members.length }}</div></div></div>
+                <span @click.stop="navToMeetup(activeMeetup)" class="w-8 h-8 flex-shrink-0 rounded-full bg-white/90 text-clover-500 flex items-center justify-center ml-2" aria-label="導航到集合點"><i class="fa-solid fa-location-arrow text-xs"></i></span>
+            </button>
             <div class="flex justify-between items-center px-1">
                 <nav class="flex space-x-2 mx-auto w-full justify-between max-w-[340px]">
                     <button v-for="tab in ['traffic', 'split', 'map', 'accounting', 'info', 'tools']" :key="tab" @click="currentTab = tab" :class="currentTab === tab ? 'text-clover-500' : 'text-stone hover:text-clover-400'" class="flex flex-col items-center transition-all duration-500 group relative py-2 px-2 flex-1">
@@ -163,14 +171,46 @@
             
             <!-- Traffic Tab -->
             <div v-if="currentTab === 'traffic'" class="animate-fade-in-up">
+                 <!-- 今天 -->
+                 <div v-if="todayPanel" class="bg-gradient-to-br from-clover-500 to-clover-700 text-white rounded-[24px] p-4 mb-3 mt-1 shadow-lg shadow-clover-200 relative overflow-hidden" id="today-panel">
+                    <div class="absolute -top-8 -right-8 w-28 h-28 bg-camel-300 opacity-20 rounded-full blur-2xl"></div>
+                    <div class="flex justify-between items-start relative">
+                        <div class="text-[10px] tracking-widest opacity-90 font-bold">
+                            <span v-if="todayPanel.mode === 'before'">距離出發還有 {{ todayPanel.daysLeft }} 天 · 第一站</span>
+                            <span v-else-if="todayPanel.mode === 'tomorrow'">今天行程結束了 · 明天第一站</span>
+                            <span v-else>TODAY · Day {{ todayPanel.dayNum }} · 下一站</span>
+                        </div>
+                        <div v-if="todayPanel.weather" class="text-[11px] font-mono font-bold flex items-center"><i :class="getWeatherIcon(todayPanel.weather.code)" class="mr-1 text-camel-200"></i>{{ Math.round(todayPanel.weather.max) }}° / {{ Math.round(todayPanel.weather.min) }}°</div>
+                    </div>
+                    <div v-if="todayPanel.next" class="mt-2 flex items-center justify-between relative">
+                        <div class="min-w-0 pr-2">
+                            <div class="text-lg font-bold leading-snug truncate">{{ todayPanel.next.destination }}</div>
+                            <div class="text-[11px] opacity-90 font-mono mt-0.5">
+                                <span v-if="todayPanel.mode !== 'during'">Day {{ todayPanel.dayNum }} · {{ dayDates[todayPanel.dayNum] }} · </span>{{ todayPanel.next.time }}
+                                <span v-if="todayPanel.minutesLeft !== null" class="ml-2 bg-camel-300 text-white px-2 py-[1px] rounded-full font-bold">還有 {{ fmtDuration(todayPanel.minutesLeft) }}</span>
+                            </div>
+                        </div>
+                        <button v-if="todayPanel.next.type !== 'plane'" @click="openNav(todayPanel.next)" class="w-11 h-11 flex-shrink-0 rounded-full bg-white text-clover-500 flex items-center justify-center shadow-md active:scale-95" aria-label="導航到下一站"><i class="fa-solid fa-location-arrow"></i></button>
+                    </div>
+                    <div v-else class="mt-2 text-sm font-bold relative">今天沒有其他行程了，好好休息</div>
+                    <div v-if="todayPanel.tip" class="mt-2 text-[10px] bg-white/15 rounded-lg px-2.5 py-1.5 leading-relaxed relative"><i class="fa-solid fa-temperature-low mr-1"></i>{{ todayPanel.tip }}</div>
+                    <button @click="openMeetupSheet()" class="mt-2 w-full py-2 rounded-xl bg-white/15 text-[11px] font-bold relative active:bg-white/25"><i class="fa-solid fa-flag mr-1"></i>{{ upcomingMeetups.length ? '集合點（' + upcomingMeetups.length + '）· 查看／新增' : '設定集合點' }}</button>
+                    <div v-if="todayPanel.mode !== 'before'" class="mt-3 pt-3 border-t border-white/15 grid grid-cols-3 gap-2 text-center relative">
+                        <div><div class="text-[9px] opacity-70">今天公費</div><div class="text-sm font-bold font-mono">NT$ {{ Math.round(todayPanel.groupToday).toLocaleString() }}</div></div>
+                        <div><div class="text-[9px] opacity-70">我今天花</div><div class="text-sm font-bold font-mono">NT$ {{ Math.round(todayPanel.myToday).toLocaleString() }}</div></div>
+                        <button @click="currentTab = 'split'; selectedDateFilter = 'ALL'"><div class="text-[9px] opacity-70">待補草稿</div><div class="text-sm font-bold font-mono" :class="todayPanel.drafts ? 'text-camel-200' : ''">{{ todayPanel.drafts }} 筆</div></button>
+                    </div>
+                 </div>
                  <div class="sticky top-0 z-40 bg-washi/95 backdrop-blur-md pt-2 pb-5 -mx-6 px-6 mb-2 border-b border-stone/10">
                     <div class="flex space-x-3 overflow-x-auto no-scrollbar items-center justify-between py-1">
-                        <button v-for="day in days" :key="day" @click="currentDay = day" class="flex flex-col items-center justify-center flex-1 min-w-[3.4rem] h-14 rounded-2xl transition-all duration-300 group border relative overflow-hidden" :class="currentDay === day ? 'bg-clover-500 text-white border-clover-500 shadow-lg shadow-clover-200 transform scale-105' : 'bg-white text-stone border-stone/20 hover:border-clover-300 hover:text-clover-500'">
+                        <button v-for="day in days" :key="day" @click="currentDay = day" class="flex flex-col items-center justify-center flex-1 min-w-[3.4rem] h-[4.3rem] rounded-2xl transition-all duration-300 group border relative overflow-hidden" :class="currentDay === day ? 'bg-clover-500 text-white border-clover-500 shadow-lg shadow-clover-200 transform scale-105' : 'bg-white text-stone border-stone/20 hover:border-clover-300 hover:text-clover-500'">
                             <span class="text-[9px] uppercase font-bold tracking-widest mb-0.5 opacity-80">Day {{ day }}</span>
                             <span class="text-xs font-bold leading-none">{{ dayDates[day] }}</span>
+                            <span v-if="dayWeather[day]" class="text-[9px] font-mono font-bold mt-1 flex items-center whitespace-nowrap" :class="currentDay === day ? 'text-white/90' : (dayWeather[day].min <= 0 ? 'text-clover-400' : 'text-stone')"><i :class="getWeatherIcon(dayWeather[day].code)" class="mr-0.5 text-[8px]"></i>{{ Math.round(dayWeather[day].max) }}/{{ Math.round(dayWeather[day].min) }}°</span>
                         </button>
                     </div>
                 </div>
+                <div v-if="weatherTip(dayWeather[currentDay])" class="mb-3 text-[11px] text-clover-500 bg-clover-50 border border-clover-100 rounded-xl px-3 py-2 leading-relaxed"><i class="fa-solid fa-shirt mr-1 text-camel-400"></i>Day {{ currentDay }}：{{ weatherTip(dayWeather[currentDay]) }}</div>
                 <div class="space-y-0 relative min-h-[300px] pt-2">
                     <div v-if="filteredTraffic.length === 0" class="flex flex-col items-center justify-center py-20 text-stone/50"><i class="fa-solid fa-compass text-4xl mb-4 opacity-40 text-camel-300 animate-pulse"></i><p class="font-light text-xs tracking-[0.2em]">NO SCHEDULE</p></div>
                     <div v-if="filteredTraffic.length > 0" class="absolute top-6 bottom-12 left-[4.5rem] w-[1.5px] timeline-line z-0"></div>
@@ -319,7 +359,7 @@
                                 <img :src="exp.image" class="w-full h-full object-cover">
                             </div>
                             <div class="min-w-0 flex-1">
-                                <p class="text-sumi text-sm truncate font-bold leading-tight">{{ exp.description }}</p>
+                                <p class="text-sumi text-sm truncate font-bold leading-tight"><span v-if="exp.draft" class="bg-amber-100 text-amber-600 text-[9px] px-1.5 py-[1px] rounded mr-1 align-middle">待補</span>{{ exp.description }}</p>
                                 <p class="text-[10px] text-stone mt-0.5 mb-1.5">{{ exp.date }} <span class="ml-2 text-clover-500 font-mono">₩{{ calcKRW(exp) }}</span><span v-if="exp.taxRefund && exp.taxRefund !== 'none'" class="ml-2 bg-camel-50 text-camel-500 px-1.5 py-[1px] rounded text-[8px] font-bold">退稅·{{ taxLabel(exp.taxRefund) }}</span></p>
                                 <div v-if="!isAllBeneficiaries(exp) && exp.type !== 'repayment'" class="flex flex-wrap gap-1">
                                     <span v-for="b in exp.beneficiaries" :key="b" class="bg-camel-50 text-camel-500 px-1.5 py-[2px] rounded text-[8px] font-bold tracking-wide">{{ b.substring(0,1) }}</span>
@@ -686,51 +726,33 @@
                     <div class="min-w-0"><div class="text-[10px] text-camel-500 font-bold tracking-widest"><i class="fa-solid fa-location-arrow mr-1"></i>一鍵導航</div><h3 class="font-bold text-sumi leading-snug truncate">{{ navSheet.title }}</h3></div>
                     <button @click="navSheet.show = false" class="text-stone hover:text-sumi pl-2"><i class="fa-solid fa-times text-xl"></i></button>
                 </div>
-                <div v-for="c in navSheet.candidates" :key="c.query" class="py-3 border-b border-stone/10 last:border-0">
-                    <div class="text-sm font-bold text-sumi mb-2">{{ c.label }}</div>
-                    <div class="grid grid-cols-3 gap-2">
-                        <a :href="mapUrl('naver', c.query)" target="_blank" rel="noopener" class="py-2 rounded-xl bg-[#03C75A] text-white text-[11px] font-bold text-center">Naver</a>
-                        <a :href="mapUrl('kakao', c.query)" target="_blank" rel="noopener" class="py-2 rounded-xl bg-[#FEE500] text-sumi text-[11px] font-bold text-center">Kakao</a>
-                        <a :href="mapUrl('google', c.query)" target="_blank" rel="noopener" class="py-2 rounded-xl bg-clover-50 text-clover-500 text-[11px] font-bold text-center">Google</a>
+                <!-- 可以手動修改的搜尋框 -->
+                <div class="bg-clover-50/70 rounded-2xl p-3 mb-3 border border-clover-100" id="nav-search">
+                    <label class="text-[10px] font-bold text-clover-500 tracking-widest block mb-1.5">搜尋內容（可直接修改）</label>
+                    <div class="relative">
+                        <input v-model="navSheet.query" type="text" placeholder="輸入韓文、英文店名或地址" class="w-full bg-white border border-stone/15 rounded-xl px-3 py-2.5 pr-9 text-sm text-sumi outline-none focus:ring-2 focus:ring-camel-300" id="nav-query" enterkeyhint="search">
+                        <button v-if="navSheet.query" @click="navSheet.query = ''" class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-stone/15 text-stone text-[10px]" aria-label="清除"><i class="fa-solid fa-times"></i></button>
                     </div>
+                    <div class="grid grid-cols-3 gap-2 mt-2">
+                        <a :href="navSheet.query ? mapUrl('naver', navSheet.query) : null" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-[#03C75A] text-white text-xs font-bold text-center" :class="!navSheet.query && 'opacity-40 pointer-events-none'">Naver</a>
+                        <a :href="navSheet.query ? mapUrl('kakao', navSheet.query) : null" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-[#FEE500] text-sumi text-xs font-bold text-center" :class="!navSheet.query && 'opacity-40 pointer-events-none'">Kakao</a>
+                        <a :href="navSheet.query ? mapUrl('google', navSheet.query) : null" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-white text-clover-500 text-xs font-bold text-center border border-clover-100" :class="!navSheet.query && 'opacity-40 pointer-events-none'">Google</a>
+                    </div>
+                    <div v-if="navSheet.itemId && !isLocked" class="flex items-center justify-between mt-2.5">
+                        <button @click="saveNavQuery" :disabled="!navSheet.query || navSheet.query === navSheet.savedQuery" class="text-[10px] font-bold text-white bg-clover-500 px-3 py-1.5 rounded-lg disabled:opacity-40"><i class="fa-solid fa-thumbtack mr-1"></i>存成這張行程的導航</button>
+                        <button v-if="navSheet.savedQuery" @click="clearNavQuery" class="text-[10px] text-stone underline">改回自動判斷</button>
+                    </div>
+                    <p v-if="navSheet.savedQuery" class="text-[9px] text-camel-500 mt-1.5"><i class="fa-solid fa-thumbtack mr-1"></i>已儲存：{{ navSheet.savedQuery }}</p>
                 </div>
-                <p class="text-[10px] text-stone mt-3 leading-relaxed">在韓國，Naver、Kakao 的步行和大眾運輸路線最準確，用韓文或英文店名搜尋最容易找到。中文名稱可以先試 Google，也可以在編輯行程的「導航關鍵字」填入韓文店名。</p>
-            </div>
-        </div>
-
-        <!-- 韓文卡片編輯 -->
-        <div v-if="phraseEditor.show" class="fixed inset-0 bg-sumi/30 backdrop-blur-sm z-[230] flex items-center justify-center p-4">
-            <div class="bg-white w-full sm:max-w-xs rounded-[32px] p-6 shadow-2xl animate-fade-in-up max-h-[90dvh] overflow-y-auto">
-                <div class="flex justify-between items-center mb-5"><h3 class="font-bold text-sumi tracking-wide"><i class="fa-solid fa-language text-camel-300 mr-2"></i>{{ phraseEditor.id ? '編輯' : '新增' }}韓文卡片</h3><button @click="phraseEditor.show = false" class="text-stone hover:text-sumi"><i class="fa-solid fa-times text-xl"></i></button></div>
-                <div class="space-y-4">
-                    <div>
-                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">中文意思</label>
-                        <input v-model="phraseEditor.zh" type="text" placeholder="例：請給我小份的" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm">
-                        <div class="flex items-center space-x-2 mt-2">
-                            <span class="text-[9px] text-stone">不會韓文？先翻譯：</span>
-                            <a :href="translateUrl('papago', phraseEditor.zh)" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-[#03C75A] text-white text-[10px] font-bold">Papago</a>
-                            <a :href="translateUrl('google', phraseEditor.zh)" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-clover-50 text-clover-500 text-[10px] font-bold">Google</a>
-                        </div>
+                <div v-if="navSheet.candidates.length" class="text-[10px] font-bold text-stone tracking-widest mb-1">建議地點（點一下帶入搜尋框）</div>
+                <button v-for="c in navSheet.candidates" :key="c.query" @click="navSheet.query = c.query" class="w-full text-left py-2.5 px-2 border-b border-stone/10 last:border-0 flex items-center justify-between rounded-lg" :class="navSheet.query === c.query ? 'bg-camel-50' : 'active:bg-clover-50'">
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-sumi truncate">{{ c.label }}</div>
+                        <div v-if="c.query !== c.label" class="text-[10px] text-clover-500 truncate">搜尋：{{ c.query }}</div>
                     </div>
-                    <div>
-                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">韓文</label>
-                        <textarea v-model="phraseEditor.ko" lang="ko" placeholder="把翻譯結果貼在這裡" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-base h-20 resize-none"></textarea>
-                        <button v-if="phraseEditor.ko" @click="speak(phraseEditor.ko)" class="mt-1 text-[10px] text-clover-500 font-bold"><i class="fa-solid fa-volume-high mr-1"></i>試聽發音</button>
-                    </div>
-                    <div>
-                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">羅馬拼音 (選填)</label>
-                        <input v-model="phraseEditor.rom" type="text" placeholder="例：jogeum-man juseyo" class="w-full bg-clover-50 border-none rounded-2xl p-4 text-sm font-mono">
-                    </div>
-                    <div>
-                        <label class="text-[10px] font-bold text-stone tracking-widest block mb-2">分類</label>
-                        <div class="flex flex-wrap gap-1.5 mb-2">
-                            <button v-for="c in phraseCategories.filter(c => c !== '地址')" :key="'pc-'+c" @click="phraseEditor.cat = c; phraseEditor.newCat = ''" :class="phraseEditor.cat === c && !phraseEditor.newCat ? 'bg-camel-300 text-white' : 'bg-clover-50 text-stone'" class="px-3 py-1.5 rounded-lg text-[10px] font-bold">{{ c }}</button>
-                        </div>
-                        <input v-model="phraseEditor.newCat" type="text" placeholder="或輸入新分類名稱" class="w-full bg-clover-50 border-none rounded-2xl p-3 text-xs">
-                    </div>
-                    <button @click="savePhrase" class="w-full py-4 rounded-2xl bg-clover-500 text-white font-bold shadow-lg">儲存</button>
-                    <button v-if="phraseEditor.id" @click="deletePhrase" class="w-full py-3 rounded-2xl bg-red-50 text-red-500 font-bold text-sm"><i class="fa-solid fa-trash-can mr-1"></i>刪除這張卡片</button>
-                </div>
+                    <i class="fa-solid ml-2 text-xs flex-shrink-0" :class="navSheet.query === c.query ? 'fa-circle-check text-camel-400' : 'fa-arrow-up text-stone'"></i>
+                </button>
+                <p class="text-[10px] text-stone mt-3 leading-relaxed">在韓國，Naver 和 Kakao 的步行與大眾運輸路線最準，用<b>韓文</b>或英文店名搜尋最容易找到；只有中文的名稱可以先試 Google。搜尋結果正確時，按「存成這張行程的導航」，四個人下次打開就會直接用這個關鍵字。</p>
             </div>
         </div>
 
@@ -1013,6 +1035,7 @@ const app = createApp({
         const systemLogs = ref([]);
         const showDevModal = ref(false);
         const phraseList = ref(clone(DEFAULT_PHRASES));
+        const meetupList = ref([]);
 
         const categories = ref([
             { id: 'food', name: '飲食', icon: 'fa-solid fa-utensils', color: 'bg-camel-300' },
@@ -1064,6 +1087,7 @@ const app = createApp({
             shopping:  { path: 'seuol/shopping_list', target: shoppingList, storageKey: 'seuol_shopping_list', fallback: [] },
             logs:      { path: 'seuol/systemLogs',    target: systemLogs,   storageKey: 'seuol_systemLogs',    fallback: [] },
             phrases:   { path: 'seuol/phrases',       target: phraseList,   storageKey: 'seuol_phrases',       fallback: DEFAULT_PHRASES },
+            meetups:   { path: 'seuol/meetups',       target: meetupList,   storageKey: 'seuol_meetups',       fallback: [] },
         };
 
         // mutator 必須是純函式：收到目前陣列，回傳新陣列（衝突重試時會再執行一次）
@@ -1237,7 +1261,7 @@ const app = createApp({
                 return;
             }
 
-            const requiredInitialSnapshots = 10;
+            const requiredInitialSnapshots = 11;
             let initialLoadFailed = false;
             const checkLoad = (key) => {
                 receivedInitialSnapshots.add(key);
@@ -1262,7 +1286,7 @@ const app = createApp({
                     if (key === 'expenses') ensureExpenseIds();
                     checkLoad(key);
                 }, (e) => {
-                    if (key === 'phrases') { console.warn('韓文卡片讀取失敗，改用預設卡片（請確認資料庫規則有開放 seuol/phrases）', e); checkLoad(key); return; }
+                    if (key === 'phrases' || key === 'meetups') { console.warn(`${cfg.path} 讀取失敗（請確認資料庫規則有開放這個路徑）`, e); checkLoad(key); return; }
                     onLoadError(cfg.path, e);
                 });
             });
@@ -1414,7 +1438,7 @@ const app = createApp({
             let amountTWD = calculatedTWD.value;
             // 編輯時若金額與幣別沒改，保留原本換算的台幣，避免匯率變動讓舊帳目「自己變了」
             if (editingSnapshot && editingSnapshot.originalCurrency === currencyMode.value && Number(editingSnapshot.originalAmount) === inputAmount) amountTWD = editingSnapshot.amount;
-            const data = { description: ne.description.trim(), originalAmount: inputAmount, originalCurrency: currencyMode.value, amount: amountTWD, payer: ne.payer, date: fromInputDate(ne.date) || getKoreaDateStr(), image: ne.image || '', beneficiaries: [...ne.beneficiaries], category: ne.category || 'other', isPrivate: !!ne.isPrivate, taxRefund: formKRW.value >= TAX_MIN_KRW ? (ne.taxRefund || '') : '' };
+            const data = { description: ne.description.trim(), originalAmount: inputAmount, originalCurrency: currencyMode.value, amount: amountTWD, payer: ne.payer, date: fromInputDate(ne.date) || getKoreaDateStr(), image: ne.image || '', beneficiaries: [...ne.beneficiaries], category: ne.category || 'other', isPrivate: !!ne.isPrivate, taxRefund: formKRW.value >= TAX_MIN_KRW ? (ne.taxRefund || '') : '', draft: false };
 
             if (editingExpenseId.value) {
                 const id = editingExpenseId.value;
@@ -1573,20 +1597,52 @@ const app = createApp({
         };
 
         // ===== 功能：行程卡一鍵導航 =====
-        const navSheet = ref({ show: false, title: '', candidates: [] });
-        const HANGUL_PAREN = /\(([^)]*[가-힣][^)]*)\)/;
+        const navSheet = ref({ show: false, title: '', candidates: [], query: '', itemId: null, savedQuery: '' });
+        const HANGUL_PAREN = /\(([^)]*[\uAC00-\uD7A3][^)]*)\)/;
+        const HAS_HANGUL = /[\uAC00-\uD7A3]/, HAS_HAN = /[\u4E00-\u9FFF]/, HAS_LATIN = /[A-Za-z]{2,}/;
+        // 行程中常見的中文地名 → 韓文搜尋字（Naver/Kakao 用中文常搜不到）；由具體到籠統排列
+        const PLACE_KO = [
+            ['仁川國際機場第一航廈', '인천국제공항 제1여객터미널'], ['仁川機場第一航廈', '인천국제공항 제1여객터미널'], ['仁川國際機場', '인천국제공항'], ['仁川機場', '인천국제공항'],
+            ['望遠市場', '망원시장'], ['勳勳糖餅', '훈훈호떡'], ['南山谷韓屋村', '남산골한옥마을'], ['益善洞', '익선동'], ['廣藏市場', '광장시장'],
+            ['光化門站', '광화문역'], ['光化門', '광화문광장'], ['清溪川', '청계천'], ['奉恩寺', '봉은사'],
+            ['倫敦貝果博物館', '런던베이글뮤지엄'], ['島山店', '도산점'], ['聖水洞', '성수동'], ['聖水', '성수'],
+            ['樂天超級市場', '롯데슈퍼'], ['瑞草店', '서초점'], ['五世界香', '오세계향'],
+            ['陳玉華奶奶元祖一隻雞', '진옥화할매원조닭한마리'], ['明洞一隻雞', '명동 닭한마리'], ['明洞', '명동'],
+            ['弘大店', '홍대점'], ['弘大', '홍대'], ['合井', '합정역'], ['江南', '강남'],
+        ];
+        const toSearchQuery = (text) => {
+            let t = String(text || '').replace(/_/g, ' ').replace(/\s*\([^)]*\)\s*$/, '').trim();
+            if (!t) return '';
+            if (HAS_HANGUL.test(t)) { const m = t.match(/[\uAC00-\uD7A3][\uAC00-\uD7A30-9A-Za-z\s\-]*/); return HAS_HAN.test(t) && m ? m[0].trim() : t; }
+            const hits = [];
+            for (const [zh, ko] of PLACE_KO) if (t.includes(zh)) { t = t.split(zh).join(` ${ko} `); hits.push(ko); }
+            t = t.replace(/\s+/g, ' ').trim();
+            if (!HAS_HAN.test(t)) return t;                       // 全部翻成韓文 / 本來就是英文
+            if (hits.length) return hits.join(' ');               // 只留翻出來的韓文地名
+            if (HAS_LATIN.test(t)) return t.replace(/[\u4E00-\u9FFF]+/g, ' ').replace(/\s+/g, ' ').trim(); // 「Marly千層蛋糕」→「Marly」
+            return t;                                             // 純中文，沒辦法翻
+        };
+        const queryScore = (q) => HAS_HANGUL.test(q) ? 0 : (HAS_HAN.test(q) ? 2 : 1); // 韓文 > 英文 > 中文
         const cleanQuery = (s) => String(s || '').replace(/^[•\-\s]+/, '').replace(/^[^：:]{1,6}[：:]\s*/, '').replace(/\s-\S+$/, '').trim();
         const navCandidates = (item) => {
-            const out = [];
-            const push = (label, query) => { const q = String(query || '').trim(); if (q && !out.some(o => o.query === q)) out.push({ label: String(label || q).trim(), query: q }); };
-            if (item.navQuery) String(item.navQuery).split(/[;；\n]/).forEach(q => push(q, q));
-            else cleanQuery(item.destination).split(/\s+[\/&]\s+/).forEach(q => push(q, q));
+            const manual = [], auto = [];
+            const has = (q) => [...manual, ...auto].some(o => o.query === q);
+            const push = (list, label, query) => { const q = String(query || '').trim(); if (q && !has(q)) list.push({ label: String(label || q).trim(), query: q }); };
+            // 1) 手動設定的導航關鍵字永遠排最前面
+            if (item.navQuery) String(item.navQuery).split(/[;；\n]/).forEach(q => push(manual, q, q));
+            // 2) 目的地標題
+            cleanQuery(item.destination).split(/\s+[\/&]\s+/).forEach(t => push(auto, t, toSearchQuery(t)));
+            // 3) 備註：括號內韓文地址、「•」開頭的店名、含韓文的行
             String(item.description || '').split('\n').forEach(line => {
                 const m = line.match(HANGUL_PAREN);
-                if (m) push(`韓文地址 ${m[1].trim()}`, m[1].trim());
-                else if (/^\s*•/.test(line)) { const q = cleanQuery(line); push(q, q.replace(/\s*\([^)]*\)\s*$/, '') || q); }
+                if (m) push(auto, `韓文地址 ${m[1].trim()}`, m[1].trim());
+                else if (/^\s*•/.test(line)) { const t = cleanQuery(line); push(auto, t, toSearchQuery(t)); }
+                else if (HAS_HANGUL.test(line)) { const t = cleanQuery(line.split('|')[0]); push(auto, t, toSearchQuery(t)); }
             });
-            return out.slice(0, 12);
+            // 4) 「住宿」相關行程：補上住宿的韓文地址
+            if (/住宿/.test(`${item.destination} ${item.description || ''}`)) locations.value.forEach(l => { if (/住宿/.test(l.name)) { const m = String(l.description || '').match(HANGUL_PAREN); if (m) push(auto, `住宿 ${m[1].trim()}`, m[1].trim()); } });
+            auto.sort((a, b) => queryScore(a.query) - queryScore(b.query));
+            return [...manual, ...auto].slice(0, 12);
         };
         const mapUrl = (app, q) => {
             const e = encodeURIComponent(q);
@@ -1596,8 +1652,28 @@ const app = createApp({
         };
         const openNav = (item) => {
             const candidates = navCandidates(item);
-            if (!candidates.length) { showToast('沒有可導航的地點', 'warning'); return; }
-            navSheet.value = { show: true, title: item.destination, candidates };
+            const isTraffic = !!(item.id && trafficList.value.some(t => t.id === item.id));
+            navSheet.value = { show: true, title: item.destination, candidates, query: candidates[0] ? candidates[0].query : cleanQuery(item.destination), itemId: isTraffic ? item.id : null, savedQuery: item.navQuery || '' };
+        };
+        // 把搜尋框的內容存成這張行程卡的導航關鍵字（同步給所有成員，下次直接用）
+        const saveNavQuery = () => {
+            const ns = navSheet.value, q = String(ns.query || '').trim();
+            if (!ns.itemId) return;
+            if (!q) { showToast('請先輸入搜尋內容', 'error'); return; }
+            mutateList('traffic', arr => arr.map(x => x.id === ns.itemId ? { ...x, navQuery: q } : x));
+            addLog('行程', `設定導航關鍵字：${ns.title} → ${q}`);
+            ns.savedQuery = q;
+            const item = trafficList.value.find(t => t.id === ns.itemId);
+            ns.candidates = navCandidates({ ...(item || {}), navQuery: q });
+            showToast('已儲存，所有成員下次都會先用這個關鍵字');
+        };
+        const clearNavQuery = () => {
+            const ns = navSheet.value; if (!ns.itemId) return;
+            mutateList('traffic', arr => arr.map(x => x.id === ns.itemId ? { ...x, navQuery: '' } : x));
+            ns.savedQuery = '';
+            const item = trafficList.value.find(t => t.id === ns.itemId);
+            ns.candidates = navCandidates({ ...(item || {}), navQuery: '' });
+            showToast('已改回自動判斷');
         };
 
         // ===== 功能：常用韓文卡片 =====
@@ -1655,7 +1731,183 @@ const app = createApp({
             window.speechSynthesis.speak(u);
         };
 
-        const anyModalOpen = computed(() => showImageModal.value || confirmModal.value.show || expenseActionModal.value.show || showPersonalExpenseModal.value || showSettleModal.value || showHistoryModal.value || showTrafficModal.value || showLocationModal.value || showShoppingModal.value || showDevModal.value || navSheet.value.show || phraseModal.value.show || phraseEditor.value.show);
+        // ===== 功能：Day 按鈕天氣 =====
+        const DAY_ISO = { 1: '2026-12-19', 2: '2026-12-20', 3: '2026-12-21', 4: '2026-12-22', 5: '2026-12-23' };
+        const weatherFor = (iso) => {
+            const d = weatherData.value.daily;
+            if (!d || !d.time || !iso) return null;
+            const i = d.time.indexOf(iso);
+            if (i < 0) return null;
+            return { code: d.weathercode[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], pop: d.precipitation_probability_max ? d.precipitation_probability_max[i] : null };
+        };
+        const dayWeather = computed(() => Object.fromEntries(days.value.map(d => [d, weatherFor(DAY_ISO[d])])));
+        const weatherTip = (w) => {
+            if (!w) return '';
+            const tips = [];
+            if (w.min <= -5) tips.push(`最低 ${Math.round(w.min)}°C 非常冷：穿發熱衣，帶手套、圍巾和暖暖包`);
+            else if (w.min <= 0) tips.push(`最低 ${Math.round(w.min)}°C 會到零下：記得帶手套、圍巾`);
+            if (w.pop !== null && w.pop !== undefined && w.pop >= 50) tips.push(`降雨機率 ${w.pop}%，帶把傘`);
+            if ([71, 73, 75, 77, 85, 86].includes(w.code)) tips.push('可能下雪，穿防滑的鞋');
+            return tips.join('；');
+        };
+
+        // ===== 功能：快速記帳 =====
+        const quickAdd = ref({ show: false, amount: '', currency: 'KRW', description: '', category: 'food', payer: '', split: 'all', beneficiaries: [], image: '', taxRefund: '' });
+        const quickPresets = [
+            { label: '餐點', cat: 'food' }, { label: '咖啡/飲料', cat: 'food' }, { label: '小吃', cat: 'food' }, { label: '便利商店', cat: 'food' },
+            { label: '地鐵', cat: 'transport' }, { label: '計程車', cat: 'transport' }, { label: '藥妝', cat: 'shopping' }, { label: '衣服', cat: 'shopping' },
+        ];
+        const openQuickAdd = (prefill = {}) => {
+            if (isLocked.value) { showToast('目前已鎖定，請先解鎖再記帳', 'warning'); return; }
+            if (!currentUser.value) { showToast('請先選擇身分', 'warning'); return; }
+            quickAdd.value = { show: true, amount: '', currency: 'KRW', description: '', category: 'food', payer: currentUser.value, split: 'all', beneficiaries: [...members.value], image: '', taxRefund: '', ...prefill };
+        };
+        // 最近用過的項目名稱，點一下就帶入
+        const recentDescriptions = computed(() => {
+            const seen = new Set(), out = [];
+            for (const e of [...expenses.value].reverse()) {
+                if (e.type === 'repayment' || e.draft || (e.isPrivate && e.payer !== currentUser.value)) continue;
+                const d = String(e.description || '').trim();
+                if (d && !seen.has(d) && !quickPresets.some(p => p.label === d)) { seen.add(d); out.push({ label: d, cat: e.category || 'other' }); }
+                if (out.length >= 6) break;
+            }
+            return out;
+        });
+        const quickTWD = computed(() => { const v = Number(quickAdd.value.amount) || 0; return quickAdd.value.currency === 'KRW' ? Math.round(v * exchangeRate.value) : Math.round(v); });
+        const quickKRW = computed(() => { const v = Number(quickAdd.value.amount) || 0; return quickAdd.value.currency === 'KRW' ? v : Math.round(v / exchangeRate.value); });
+        const pickQuickPreset = (p) => { quickAdd.value.description = p.label; quickAdd.value.category = p.cat; };
+        const setQuickSplit = (mode) => {
+            quickAdd.value.split = mode;
+            if (mode === 'all') quickAdd.value.beneficiaries = [...members.value];
+            if (mode === 'me') quickAdd.value.beneficiaries = [currentUser.value];
+        };
+        const toggleQuickBen = (m) => { const b = quickAdd.value.beneficiaries; const i = b.indexOf(m); if (i > -1) b.splice(i, 1); else b.push(m); };
+        const handleQuickImage = (event) => { const f = event.target.files[0]; event.target.value = ''; processImage(f, (d) => quickAdd.value.image = d); };
+        const saveQuickAdd = () => {
+            const q = quickAdd.value;
+            const amount = Number(q.amount);
+            if (!(amount > 0)) { showToast('請輸入金額', 'error'); return; }
+            const isPrivate = q.split === 'me';
+            const ben = isPrivate ? [currentUser.value] : (q.split === 'all' ? [...members.value] : [...q.beneficiaries]);
+            if (!ben.length) { showToast('請選擇分攤對象', 'error'); return; }
+            if (isSubmitting.value) return;
+            isSubmitting.value = true; setTimeout(() => { isSubmitting.value = false; }, 500);
+            const draft = !String(q.description || '').trim();
+            const payer = isPrivate ? currentUser.value : q.payer;
+            const item = { id: uid(), type: 'expense', description: String(q.description || '').trim() || '未命名支出', originalAmount: amount, originalCurrency: q.currency, amount: quickTWD.value, payer, date: getKoreaDateStr(), image: q.image || '', beneficiaries: ben, category: q.category || 'other', isPrivate, taxRefund: quickKRW.value >= TAX_MIN_KRW ? (q.taxRefund || '') : '', draft };
+            mutateList('expenses', arr => [...arr, item]);
+            addLog('快速記帳', isPrivate ? '新增一筆個人支出' : `${item.description} ${q.currency === 'KRW' ? '₩' : 'NT$'}${amount.toLocaleString()} (付款: ${payer})`);
+            quickAdd.value.show = false;
+            showToast(draft ? '已記帳（草稿，晚點再補名稱）' : '已記帳');
+        };
+        const draftCount = computed(() => expenses.value.filter(e => e.draft && (!e.isPrivate || e.payer === currentUser.value)).length);
+
+        // ===== 功能：打開就看到「今天」 =====
+        const todayStr = computed(() => { const p = kstParts(new Date(now.value)); return `${p.year}/${p.month}/${p.day}`; });
+        const fmtDuration = (m) => m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分鐘`;
+        const todayPanel = computed(() => {
+            const td = tripDayToday.value;
+            if (td > days.value.length) return null; // 旅程結束後不顯示
+            const sortDay = (d) => trafficList.value.filter(i => Number(i.day) === d).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+            let mode = 'during', dayNum = td, next = null, minutesLeft = null;
+            if (td < 1) { mode = 'before'; dayNum = 1; next = sortDay(1)[0] || null; }
+            else {
+                next = sortDay(td).find(i => toMin(i.time) > nowMinutes.value) || null;
+                if (next) minutesLeft = toMin(next.time) - nowMinutes.value;
+                else if (td < days.value.length) { mode = 'tomorrow'; dayNum = td + 1; next = sortDay(td + 1)[0] || null; }
+            }
+            const w = weatherFor(DAY_ISO[td >= 1 ? td : 1]);
+            const todayRow = dailySummary.value.find(r => r.date === todayStr.value);
+            const myToday = myExpenses.value.filter(e => normDate(e.date) === todayStr.value).reduce((s, e) => s + getMyShare(e, currentUser.value), 0);
+            return { mode, dayNum, next, minutesLeft, daysLeft: 1 - td, weather: w, tip: weatherTip(w), groupToday: todayRow ? todayRow.total : 0, myToday, drafts: draftCount.value };
+        });
+
+        // ===== 功能：匯率計算機 =====
+        const CARD_FEE = 0.015; // 台灣信用卡海外交易手續費約 1.5%
+        const calc = ref({ show: false, value: '', dir: 'KRW' });
+        const openCalc = () => { calc.value = { show: true, value: '', dir: 'KRW' }; };
+        const calcNum = computed(() => Number(calc.value.value) || 0);
+        const calcResult = computed(() => calc.value.dir === 'KRW' ? calcNum.value * exchangeRate.value : calcNum.value / exchangeRate.value);
+        const calcPress = (k) => {
+            let v = String(calc.value.value || '');
+            if (k === 'C') v = '';
+            else if (k === '⌫') v = v.slice(0, -1);
+            else if (k === '000') v = v ? v + '000' : '';
+            else v = (v === '0' ? '' : v) + k;
+            calc.value.value = v.slice(0, 10);
+        };
+        const calcAdd = (n) => { calc.value.value = String((Number(calc.value.value) || 0) + n).slice(0, 10); };
+        // 切換方向；若沒改數字又切回來，還原原本的精確金額（避免四捨五入來回漂移）
+        const calcSwap = () => {
+            const c = calc.value;
+            if (c.lastSwap && c.lastSwap.toValue === c.value && c.lastSwap.toDir === c.dir) {
+                calc.value = { ...c, dir: c.lastSwap.from.dir, value: c.lastSwap.from.value, lastSwap: null };
+                return;
+            }
+            const r = Math.round(calcResult.value);
+            const toDir = c.dir === 'KRW' ? 'TWD' : 'KRW', toValue = r ? String(r) : '';
+            calc.value = { ...c, dir: toDir, value: toValue, lastSwap: { from: { dir: c.dir, value: c.value }, toDir, toValue } };
+        };
+        const calcToExpense = () => {
+            if (!calcNum.value) { showToast('請先輸入金額', 'warning'); return; }
+            const prefill = { amount: calcNum.value, currency: calc.value.dir };
+            calc.value.show = false;
+            openQuickAdd(prefill);
+        };
+
+        // ===== 功能：集合點倒數 =====
+        const meetupSheet = ref({ show: false });
+        const minutesToHHMM = (m) => { m = Math.max(0, Math.min(23 * 60 + 55, m)); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+        const defaultMeetTime = () => minutesToHHMM(Math.ceil((nowMinutes.value + 60) / 15) * 15);
+        const blankMeetupForm = () => ({ place: '', time: defaultMeetTime(), date: toInputDate(todayStr.value), note: '' });
+        const meetupForm = ref({ place: '', time: '', date: '', note: '' });
+        const openMeetupSheet = () => { meetupForm.value = blankMeetupForm(); meetupSheet.value.show = true; };
+        const setMeetIn = (mins) => { meetupForm.value.time = minutesToHHMM(Math.ceil((nowMinutes.value + mins) / 5) * 5); meetupForm.value.date = toInputDate(todayStr.value); };
+        const dayIndex = (s) => { const [y, mo, d] = normDate(s).split('/').map(Number); return Date.UTC(y || 0, (mo || 1) - 1, d || 1) / 86400000; };
+        const meetupMinutesLeft = (m) => (dayIndex(m.date) - dayIndex(todayStr.value)) * 1440 + toMin(m.time) - nowMinutes.value;
+        const upcomingMeetups = computed(() => meetupList.value.map(m => ({ ...m, left: meetupMinutesLeft(m) })).filter(m => m.left >= -30).sort((a, b) => a.left - b.left));
+        // 12 小時內的下一個集合點顯示在頂部橫幅（超過集合時間 30 分鐘後自動消失）
+        const activeMeetup = computed(() => upcomingMeetups.value.find(m => m.left <= 12 * 60) || null);
+        const fmtCountdown = (left) => left > 0 ? `還有 ${fmtDuration(left)}` : (left === 0 ? '就是現在！' : `已超過 ${-left} 分鐘`);
+        const meetupPlaceSuggestions = computed(() => {
+            const d = (tripDayToday.value >= 1 && tripDayToday.value <= days.value.length) ? tripDayToday.value : currentDay.value;
+            const fromTraffic = trafficList.value.filter(i => Number(i.day) === d && i.type !== 'plane').flatMap(i => navCandidates(i).map(c => c.label.replace(/^韓文地址 /, '')));
+            return Array.from(new Set([...fromTraffic, ...locations.value.map(l => l.name)])).filter(Boolean).slice(0, 12);
+        });
+        const saveMeetup = () => {
+            const f = meetupForm.value;
+            if (!String(f.place || '').trim() || !f.time) { showToast('請填寫集合地點和時間', 'error'); return; }
+            const item = { id: uid(), place: f.place.trim(), time: f.time, date: fromInputDate(f.date) || todayStr.value, note: String(f.note || '').trim(), createdBy: currentUser.value || '', arrived: [] };
+            if (meetupMinutesLeft(item) < -5) { showToast('集合時間已經過了，請確認時間', 'error'); return; }
+            // 順便清掉一天以前的舊集合點
+            mutateList('meetups', arr => [...arr.filter(m => meetupMinutesLeft(m) >= -1440), item]);
+            addLog('集合', `${item.date.slice(5)} ${item.time} 在 ${item.place} 集合`);
+            meetupForm.value = blankMeetupForm();
+            showToast('已設定集合點，所有成員都看得到');
+        };
+        const toggleArrived = (m) => {
+            const me = currentUser.value; if (!me) return;
+            const has = (m.arrived || []).includes(me);
+            mutateList('meetups', arr => arr.map(x => x.id === m.id ? { ...x, arrived: has ? (x.arrived || []).filter(n => n !== me) : Array.from(new Set([...(x.arrived || []), me])) } : x));
+            if (!has) addLog('集合', `${me} 已到 ${m.place}`);
+        };
+        const deleteMeetup = (m) => { mutateList('meetups', arr => arr.filter(x => x.id !== m.id)); addLog('集合', `取消集合：${m.place}`); showToast('已取消集合點'); };
+        const navToMeetup = (m) => openNav({ destination: m.place, description: '', navQuery: '' });
+        // App 開著時：集合前 10 分鐘與時間到各提醒一次（Android 會震動）
+        const meetupAlerted = new Set();
+        watch(() => activeMeetup.value ? `${activeMeetup.value.id}:${activeMeetup.value.left}` : '', () => {
+            const m = activeMeetup.value; if (!m) return;
+            for (const th of [10, 0]) {
+                const key = `${m.id}:${th}`;
+                if (m.left <= th && m.left > th - 5 && !meetupAlerted.has(key)) {
+                    meetupAlerted.add(key);
+                    showToast(th ? `${m.time} 在 ${m.place} 集合，還有 ${m.left} 分鐘` : `集合時間到了：${m.place}`, 'warning');
+                    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+                }
+            }
+        });
+
+        const anyModalOpen = computed(() => showImageModal.value || confirmModal.value.show || expenseActionModal.value.show || showPersonalExpenseModal.value || showSettleModal.value || showHistoryModal.value || showTrafficModal.value || showLocationModal.value || showShoppingModal.value || showDevModal.value || navSheet.value.show || phraseModal.value.show || phraseEditor.value.show || quickAdd.value.show || calc.value.show || meetupSheet.value.show);
         watch(anyModalOpen, (val) => { if (val) document.body.classList.add('modal-open'); else document.body.classList.remove('modal-open'); });
 
         // ===== 備份匯出 =====
@@ -1694,7 +1946,11 @@ const app = createApp({
             rateLocked, editingRate, rateInput, startEditRate, saveManualRate, unlockRate, exportBackup, exportCSV,
             dailySummary, selectedDaySummary, tripDayLabel,
             taxStatusList, taxLabel, expKRW, formKRW, taxScope, taxItems, taxCandidates, taxSummary, myInstantKRW, setTaxStatus, INSTANT_TRIP_LIMIT, INSTANT_RECEIPT_LIMIT, TAX_EST_RATE,
-            navSheet, openNav, mapUrl, toolsSection, phraseCategories, phraseCat, currentPhrases, phraseModal, openPhrase, speak, phraseEditor, openPhraseEditor, savePhrase, deletePhrase, restoreDefaultPhrases, translateUrl
+            navSheet, openNav, mapUrl, saveNavQuery, clearNavQuery, toolsSection, phraseCategories, phraseCat, currentPhrases, phraseModal, openPhrase, speak, phraseEditor, openPhraseEditor, savePhrase, deletePhrase, restoreDefaultPhrases, translateUrl,
+            dayWeather, weatherTip, todayPanel, fmtDuration, draftCount,
+            quickAdd, quickPresets, openQuickAdd, recentDescriptions, quickTWD, quickKRW, pickQuickPreset, setQuickSplit, toggleQuickBen, handleQuickImage, saveQuickAdd,
+            calc, openCalc, calcNum, calcResult, CARD_FEE, calcPress, calcAdd, calcSwap, calcToExpense,
+            meetupSheet, meetupForm, openMeetupSheet, setMeetIn, upcomingMeetups, activeMeetup, fmtCountdown, meetupPlaceSuggestions, saveMeetup, toggleArrived, deleteMeetup, navToMeetup
         };
     }
 }).mount('#app');
